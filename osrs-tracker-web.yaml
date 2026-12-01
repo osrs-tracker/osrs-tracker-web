@@ -27,7 +27,7 @@ spec:
     spec:
       containers:
         - name: osrs-tracker-web
-          image: freekmencke/osrs-tracker-web@sha256:1ff25e1382690ebfa8e8d16e875cb351337885254a2d40dfb1fd664c7c0d39b1
+          image: freekmencke/osrs-tracker-web@sha256:f3eaf093e72eaffb8c0a6b5ea10e865e3bb35201314df467a1c5ef5d686a288d
           imagePullPolicy: IfNotPresent
           env:
             - name: HOST
