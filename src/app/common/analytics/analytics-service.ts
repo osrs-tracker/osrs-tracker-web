@@ -1,10 +1,29 @@
 import { inject, Service } from '@angular/core';
 import { NavigationEnd, Router, TitleStrategy } from '@angular/router';
 import { filter } from 'rxjs';
-import type { Metric } from 'web-vitals';
+import type { INPAttribution, MetricWithAttribution } from 'web-vitals/attribution';
 import type { PriceWorld } from '../api/price-world';
 import { ConsentStore } from './consent-store';
 import { GTAG_TOKEN } from './gtag-token';
+
+/**
+ * The subparts say where a slow interaction lost its time: input delay (startup work blocking the main thread),
+ * processing (handlers, change detection) or presentation delay (rendering a large DOM). `interactionTarget` is a CSS
+ * selector built from tag names, ids and classes, so it holds no user input; GA4 cuts parameter values at 100 characters.
+ */
+function inpAttributionParams({
+  inputDelay,
+  processingDuration,
+  presentationDelay,
+  interactionTarget,
+}: INPAttribution) {
+  return {
+    input_delay: Math.round(inputDelay),
+    processing_duration: Math.round(processingDuration),
+    presentation_delay: Math.round(presentationDelay),
+    ...(interactionTarget ? { interaction_target: interactionTarget.slice(0, 100) } : {}),
+  };
+}
 
 @Service()
 export class AnalyticsService {
@@ -31,15 +50,18 @@ export class AnalyticsService {
   setupWebVitals() {
     if (!this.gtag) return;
 
-    void import('web-vitals')
+    void import('web-vitals/attribution')
       .then(({ onCLS, onINP, onLCP }) => {
-        const send = ({ name, value, rating }: Metric) =>
+        const send = (metric: MetricWithAttribution) => {
+          const { name, value, rating } = metric;
           this.trackEvent('web_vitals', {
             metric_name: name,
             // CLS is a score (0.1 is good), LCP and INP are milliseconds
             metric_value: name === 'CLS' ? Math.round(value * 1000) / 1000 : Math.round(value),
             metric_rating: rating,
+            ...(name === 'INP' ? inpAttributionParams(metric.attribution) : {}),
           });
+        };
 
         onCLS(send);
         onINP(send);
