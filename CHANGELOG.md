@@ -1,3 +1,12 @@
+## 2026-12-09
+
+### Behind the scenes
+
+- Slow interactions can now be traced to their cause. When a click or key press is slow, the anonymous performance
+  report we already collect says how long it waited for the browser, how long the page took to handle it and how long it
+  took to show the result, and which element it was on. Nothing changes for visitors, and nothing is sent to anyone who
+  declined analytics.
+
 ## 2026-11-20
 
 ### Behind the scenes
