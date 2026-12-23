@@ -246,7 +246,7 @@ Choices that look like accidents without their context: what was decided, why, a
   reads them once from `Location.path()`; a link with `day` opens Compare and scrolls to it. Back to Days takes them out
   of the URL (a reload shows the days); Compare shown again puts them back. Days are keyed by the check's UTC date; a
   day with no check at the visitor's tracking offset falls back to the newest or oldest. The whole history is one
-  browser-only request (`size=91`, about 40 KB compressed), not in the transfer state.
+  browser-only request (`limit=91`, about 40 KB compressed), not in the transfer state.
 - **Revisit:** if the picks need back-button support, or a second feature puts state in the player page's URL.
 - **Update 2026-10-23:** the price tables keep their options (filter, membership, volume, buy at, sort) the same way,
   through `core/routing/query-state.ts`, which Compare now shares. They read them once when the page is created, also
@@ -619,9 +619,9 @@ Choices that look like accidents without their context: what was decided, why, a
 
 - **Context:** deploying needed Docker Desktop, a manual digest edit and `kubectl apply` from a laptop.
 - **Decision:** merging to `main` deploys. The `CD` workflow builds the image and commits its digest with a deploy key
-  (the only bypass of `main`'s PR rule); Flux in the cluster applies it, so GitHub has no cluster access. Commits that
-  don't change the image skip the build, digest commits don't run CI, and the smoke test checks the web app only, not
-  the API, so an API outage can't fail a good web deploy.
+  (it bypasses `main`'s PR rule, as admins do); Flux in the cluster applies it, so GitHub has no cluster access. Commits
+  that don't change the image skip the build, digest commits don't run CI, and the smoke test checks the web app only,
+  not the API, so an API outage can't fail a good web deploy.
 - **Revisit:** if deploys need an approval step, or a second environment appears.
 
 ## Aborted requests are warnings (2026-10-08)

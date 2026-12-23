@@ -16,13 +16,13 @@ code rules in them, not in the agent; repo-specific review rules go in `## Revie
 
 General Angular rules (templates, imports and layers, stores, failures, routes and meta, SSR, tests, Tailwind) are in
 the `angular-conventions` skill, on top of Angular's `angular-developer`: load both. This skill holds this repo's
-specifics and examples, and wins where they differ. Without `angular-conventions` (cloud sessions don't load personal
-skills), say so instead of guessing its rules.
+specifics and examples, and wins where they differ. Without `angular-conventions` (from the `freek-skills` plugin), say
+so instead of guessing its rules.
 
 ## Related repos
 
-`~/repos/osrs-tracker-api`, `~/repos/osrs-tracker-aws` and `~/repos/osrs-tracker-packages` (the `@osrs-tracker/*` npm
-packages) have their own skills (`../` from the main checkout, not from a worktree).
+`osrs-tracker-api`, `osrs-tracker-aws` and `osrs-tracker-packages` (the `@osrs-tracker/*` npm packages) have their own
+skills (`../` from the main checkout, not from a worktree; `CLAUDE.md` has the folders).
 
 - `src/config/config.ts` (production only): `apiBaseUrl` is the API, called during SSR, so its `Cache-Control` matters.
   `awsBaseUrl` is the API Gateway hiscores proxy, browser only; the API and a Lambda share it, so check changes in all

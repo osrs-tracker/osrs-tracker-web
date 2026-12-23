@@ -10,6 +10,11 @@ on:
   pull_request:
     branches: ['main']
 
+# A newer push to a pull request cancels its older run. Pushes to main each get their own group, so they all finish
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 # Read-only unless a job asks for more: build and test run code from every installed package, so they get a token that
 # can't push or approve pull requests, whatever the repository's default is
 permissions:
@@ -20,6 +25,7 @@ jobs:
   # digest or docs skip them. Skipped jobs still satisfy the required checks; a workflow-level `paths` filter wouldn't.
   changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       checks: read
@@ -46,6 +52,7 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v7
@@ -66,6 +73,7 @@ jobs:
   # `.claude/` and `.github/`; `--offline` leaves out external URLs, so other sites can't make it flaky.
   links:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v7
@@ -85,6 +93,7 @@ jobs:
   dependency-review:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -101,6 +110,7 @@ jobs:
     # `!cancelled()` runs it when `changes` itself fails, so a broken check can't skip the build
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v7
@@ -113,6 +123,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@v7
