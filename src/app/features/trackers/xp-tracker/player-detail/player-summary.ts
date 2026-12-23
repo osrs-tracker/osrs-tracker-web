@@ -21,7 +21,10 @@ export interface PeriodSummary {
   xp: number;
   /** XP gained in the `days` before that, `undefined` when the history doesn't cover them day for day */
   previousXp?: number;
-  /** The day (`trackedDay`) the gains count from, when it isn't `days` days back: the history is shorter, or has a gap there */
+  /**
+   * The day (`trackedDay`) the gains count from, when it isn't `days` days back: the history is shorter, or has a gap
+   * there
+   */
   since?: Date;
   levels: LevelGain[];
   bossKills: number;
