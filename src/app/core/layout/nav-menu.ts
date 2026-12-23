@@ -179,7 +179,11 @@ export class NavMenu {
 
   /** The nav scrolls away on phones (it's only sticky from `sm` up), so the sheet would leave the scrim behind */
   private closeOnPhoneScroll(): void {
-    if (this.isOpen() && this.window?.matchMedia('(width < 40rem)').matches) this.navMenus.close();
+    if (!this.isOpen() || !this.window?.matchMedia('(width < 40rem)').matches) return;
+    // Hiding the focused row would drop focus to `<body>`. Without scrolling, or the page would jump back to the nav
+    if (this.elementRef.nativeElement.contains(this.window.document.activeElement))
+      this.tab().nativeElement.focus({ preventScroll: true });
+    this.navMenus.close();
   }
 
   protected closeOnFocusOut(event: FocusEvent): void {

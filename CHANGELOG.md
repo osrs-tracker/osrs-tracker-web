@@ -10,6 +10,7 @@
 - Price changes no longer stay blank for the rest of your visit when you open the site just after midnight UTC, before
   yesterday's prices are in.
 - A skill just short of its next level no longer says "100% to level 70" in its tooltip.
+- On phones, a menu that closes because the page scrolls no longer makes a keyboard or screen reader lose its place.
 
 ### Behind the scenes
 

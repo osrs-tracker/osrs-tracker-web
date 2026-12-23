@@ -46,10 +46,7 @@ describe('NavMenuRow', () => {
 describe('NavMenu', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it.each([
-    ['closes the phone sheet', true, null],
-    ['leaves the desktop menu open', false, 'menu-game'],
-  ])('%s when the page scrolls', (_, phone, open) => {
+  function openMenu(phone: boolean): { navMenus: NavMenus; element: HTMLElement } {
     vi.stubGlobal('matchMedia', () => ({ matches: phone }));
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), provideRouter([]), NavMenus],
@@ -57,12 +54,33 @@ describe('NavMenu', () => {
     const fixture = TestBed.createComponent(NavMenu);
     fixture.componentRef.setInput('label', 'Game');
     fixture.componentRef.setInput('menuId', 'menu-game');
-    fixture.detectChanges();
     const navMenus = TestBed.inject(NavMenus);
     navMenus.open.set('menu-game');
+    fixture.detectChanges();
+    return { navMenus, element: fixture.nativeElement };
+  }
+
+  it.each([
+    ['closes the phone sheet', true, null],
+    ['leaves the desktop menu open', false, 'menu-game'],
+  ])('%s when the page scrolls', (_, phone, open) => {
+    const { navMenus } = openMenu(phone);
 
     window.dispatchEvent(new Event('scroll'));
 
     expect(navMenus.open()).toBe(open);
+  });
+
+  it('moves focus from a row to its tab when a scroll closes the phone sheet', () => {
+    const { element } = openMenu(true);
+    const row = document.createElement('a');
+    row.href = '/';
+    element.querySelector('#menu-game')!.append(row);
+    row.focus();
+    expect(document.activeElement).toBe(row);
+
+    window.dispatchEvent(new Event('scroll'));
+
+    expect(document.activeElement).toBe(element.querySelector('[aria-controls=menu-game]'));
   });
 });
