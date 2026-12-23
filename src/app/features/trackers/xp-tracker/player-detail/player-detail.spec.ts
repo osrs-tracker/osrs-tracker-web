@@ -252,7 +252,7 @@ describe('PlayerDetail', () => {
       httpTesting.expectNone(req => req.url.includes('/index_lite.json'));
       expect(page.stale()).toBe(false);
       expect(page.history.todayLoading()).toBe(false);
-      expect(page.savedHistory()).toBe('History from 8 Aug to 10 Oct');
+      expect(page.savedHistory()).toEqual({ text: 'History', dates: '8\u00a0Aug to 10\u00a0Oct' });
       expect(page.goneText()).toContain('Last found on Sat 10 October.');
       expect(page.diffs().map(({ date }) => date.getUTCDate())).toEqual([9, 8, 7, 6, 5, 4, 3]);
       expect(page.savedDates()).toEqual({ newest: '10 Oct', period: '3 Oct to 10 Oct' });
@@ -331,7 +331,7 @@ describe('PlayerDetail', () => {
       await settle();
 
       expect(page.nothingSaved()).toBe(true);
-      expect(page.savedHistory()).toBe('No history saved at 00:00\u00a0UTC');
+      expect(page.savedHistory()).toEqual({ text: 'No history saved at 00:00\u00a0UTC' });
       expect(page.goneText()).not.toContain('Last found');
     });
   });

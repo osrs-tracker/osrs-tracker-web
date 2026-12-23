@@ -8,6 +8,7 @@ export interface StatTileView {
   label: string;
   value: string;
   sub: string;
+  subEnd?: string;
   tone: 'muted' | 'up' | 'down';
   tip?: string;
   /** The whole line, for when it's cut off; one item per line */
@@ -98,15 +99,14 @@ function periodLabel(period: Period, since: Date | undefined, saved: SavedDates 
 }
 
 function totalLevelTile(overall: HiscoreSkill, rankLabel: string, saved?: SavedDates): StatTileView {
-  const rank =
-    overall.rank !== null
-      ? `${rankLabel} ${formatWhole(overall.rank)}${saved ? ` on ${saved.newest}` : ''}`
-      : undefined;
+  const rank = overall.rank !== null ? `${rankLabel} ${formatWhole(overall.rank)}` : undefined;
+  const subEnd = rank && saved ? ` on ${saved.newest}` : '';
   return {
     label: 'Total level',
     value: formatWhole(overall.level),
     sub: rank ?? 'Unranked',
-    subTip: rank,
+    subEnd,
+    subTip: rank && rank + subEnd,
     tone: 'muted',
   };
 }

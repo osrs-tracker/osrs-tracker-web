@@ -53,7 +53,7 @@ import { Skeleton } from '../loading/skeleton';
           [tooltipUnderline]="false"
           [attr.tabindex]="subTip() ? 0 : null"
           [attr.title]="subTip() ? null : sub()"
-          >{{ sub() }}</span
+          >{{ sub() }}<span class="max-lg:sr-only">{{ subEnd() }}</span></span
         >
         <ng-template #subTipTemplate
           ><span class="whitespace-pre-line">{{ subTip() }}</span></ng-template
@@ -73,6 +73,8 @@ export class StatTile {
   readonly label = input('');
   readonly value = input('');
   readonly sub = input('');
+  /** The rest of `sub`, with its leading space: below `lg` a tile has no room for it, so only screen readers get it */
+  readonly subEnd = input('');
   readonly tone = input<'muted' | 'up' | 'down'>('muted');
   /** For a value that's a gain or a loss in itself, such as a margin */
   readonly valueTone = input<'up' | 'down' | undefined>();

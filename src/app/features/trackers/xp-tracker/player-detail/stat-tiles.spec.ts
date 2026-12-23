@@ -48,7 +48,7 @@ describe('statTilesFor', () => {
   it("dates a gone player's stats instead of comparing them", () => {
     const saved = { period: '29 Sep to 6 Oct', newest: '6 Oct' };
     const [total, xp] = statTilesFor(overall, summary(124, 100), 7, true, 'Rank', saved);
-    expect(total.sub).toBe('Rank 12,345 on 6 Oct');
+    expect(total).toMatchObject({ sub: 'Rank 12,345', subEnd: ' on 6 Oct', subTip: 'Rank 12,345 on 6 Oct' });
     expect(xp).toMatchObject({ label: 'XP in 7 days', sub: '29 Sep to 6 Oct', tone: 'muted' });
     expect(xp.comparisonFailed).toBeUndefined();
     // fewer days than picked

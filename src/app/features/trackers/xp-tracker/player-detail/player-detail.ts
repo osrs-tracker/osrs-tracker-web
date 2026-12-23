@@ -46,7 +46,7 @@ import { PlayerChart } from './charts/player-chart';
 import { CompareDays } from './compare/compare-days';
 import { DAY_PARAM, readComparePicks, writeComparePicks } from './compare/compare-url';
 import { GoneNotice } from './gone-notice';
-import { PlayerHeader } from './player-header';
+import { PlayerHeader, SavedHistory } from './player-header';
 import { playerHistory } from './player-history';
 import { isGone, isStored } from './player-presence';
 import { LogNotice, PlayerLogs } from './player-logs';
@@ -186,16 +186,16 @@ export default class PlayerDetail implements OnInit {
   readonly nothingSaved = computed(
     () => (this.gone() || this.missed()) && this.history.loaded() && !this.history.entries().length,
   );
-  readonly savedHistory = computed(() => {
-    if (!this.history.loaded()) return '';
+  readonly savedHistory = computed<SavedHistory>(() => {
+    if (!this.history.loaded()) return { text: '' };
     const last = this.history.lastCheckedAt();
-    if (!last) return `No history saved at ${this.trackedAt()}`;
-    const to = format(last, 'd MMM');
+    if (!last) return { text: `No history saved at ${this.trackedAt()}` };
+    const to = format(last, 'd\u00a0MMM');
     // unknown on another tracking time than the resolver's: only a lookup that finds the player returns it
     const first = this.run().resetAt ?? this.playerDetail()?.trackedSince;
-    if (!first) return `History until ${to}`;
-    const from = format(first, 'd MMM');
-    return from === to ? `History from ${to}` : `History from ${from} to ${to}`;
+    if (!first) return { text: `History until ${to}` };
+    const from = format(first, 'd\u00a0MMM');
+    return from === to ? { text: `History from ${to}` } : { text: 'History', dates: `${from} to ${to}` };
   });
   /** Without live hiscores the newest tracked entry stands in, so this only fails when there's none either */
   readonly hiscoresFailed = computed(

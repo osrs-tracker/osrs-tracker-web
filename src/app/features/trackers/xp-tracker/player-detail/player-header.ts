@@ -23,6 +23,12 @@ import { AccountTile } from '../account-tile';
 import { XpTrackerStore } from '../xp-tracker-store';
 import { LucideExternalLink, LucideStar, LucideTriangleAlert } from '@lucide/angular';
 
+export interface SavedHistory {
+  text: string;
+  /** "24 Sep to 20 Dec", after `text` */
+  dates?: string;
+}
+
 export type TrackingState = 'tracked' | 'started' | 'untracked';
 
 @Component({
@@ -80,7 +86,14 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
           </p>
         </div>
       } @else if (gone()) {
-        <p class="text-base text-muted min-h-lh">{{ savedHistory() }}</p>
+        @let history = savedHistory();
+        <!-- Phones have no room for "from" on the one line -->
+        <p class="text-base text-muted min-h-lh text-balance">
+          {{ history.text }}
+          @if (history.dates) {
+            <span class="max-sm:hidden">from </span>{{ history.dates }}
+          }
+        </p>
       } @else {
         <p class="text-base text-muted">
           @switch (trackingState()) {
@@ -149,7 +162,7 @@ export class PlayerHeader {
   readonly missed = input(false);
   /** No longer on the hiscores: `savedHistory` says what's left */
   readonly gone = input(false);
-  readonly savedHistory = input('');
+  readonly savedHistory = input<SavedHistory>({ text: '' });
   readonly retrying = input(false);
   readonly retry = output();
 
