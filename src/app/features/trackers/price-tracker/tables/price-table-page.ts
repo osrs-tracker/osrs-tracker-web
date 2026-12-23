@@ -155,9 +155,8 @@ export default class PriceTablePage {
           return { ...lists, loadedAt: Date.now() };
         }),
         tap(lists => {
-          // Just after 00:00 UTC the day has no volumes yet, so no row passes: the browser loads the lists itself
           const options = untracked(this.options);
-          if (!this.isServer || (options.volume !== 'any' && !Object.keys(lists.day).length)) return;
+          if (!this.isServer || lacksVolumes(lists.day, options)) return;
           const rows = buildRows(kind, options.buyAt, lists.mapping, lists.latest, lists.day);
           this.transferState.set(
             this.stateKey(),
@@ -179,6 +178,7 @@ export default class PriceTablePage {
     if (!rows || !this.lists.hasValue()) return this.transferred();
     const lists = this.lists.value();
     const options = this.options();
+    if (this.isServer && lacksVolumes(lists.day, options)) return null;
     return this.toView(viewRows(rows, options, lists.loadedAt), lists, options, this.shown());
   });
 
@@ -387,4 +387,12 @@ export default class PriceTablePage {
       loadedAt: lists.loadedAt,
     };
   }
+}
+
+/**
+ * Just after 00:00 UTC the day has no volumes yet, so no row passes the filter. The server then renders the table as
+ * loading instead of "No items match", and transfers nothing: the browser loads the lists itself.
+ */
+function lacksVolumes(day: Record<string, unknown>, options: TableOptions): boolean {
+  return options.volume !== 'any' && !Object.keys(day).length;
 }

@@ -172,7 +172,7 @@ describe('PriceTablePage', () => {
   });
 
   // just after 00:00 UTC, when no row passes the volume filter
-  it("doesn't transfer an empty view when the day has no volumes yet", async () => {
+  it('renders as loading and transfers nothing when the day has no volumes yet', async () => {
     // Hardcore Worlds, as the server keeps the main lists from an earlier test
     setUp('server', undefined, '', 'hardcore');
     const set = vi.spyOn(TestBed.inject(TransferState), 'set');
@@ -183,7 +183,8 @@ describe('PriceTablePage', () => {
     httpTesting.expectOne(req => req.url === `${base}/24h`).flush({ data: {}, timestamp: 0 });
     await fixture.whenStable();
 
-    expect(fixture.nativeElement.textContent).toContain('No items match these filters.');
+    expect(fixture.nativeElement.textContent).not.toContain('No items match');
+    expect(fixture.nativeElement.querySelectorAll('tbody skeleton').length).toBeGreaterThan(0);
     expect(set).not.toHaveBeenCalledWith(expect.stringContaining('price-table'), expect.anything());
   });
 

@@ -1,5 +1,5 @@
 import { ChartOptions } from 'chart.js';
-import { format } from 'date-fns';
+import { timeBinLabel } from '@app/common/charts/time-bins';
 import { LogPoint } from './log-chart-series';
 import { MARKER_HEIGHT, MARKER_WIDTH, TooltipMarkers } from './tooltip-markers';
 
@@ -25,8 +25,8 @@ export function logChartOptions<TType extends 'line' | 'bar'>(markers: TooltipMa
           title: ([item]) => {
             if (!item) return '';
             const { x, from } = item.raw as LogPoint;
-            const day = (date: number): string => format(date, 'EEE d MMM');
-            return from === undefined ? day(x) : `${day(from)} – ${day(x)}`;
+            const day = timeBinLabel(x, 'day');
+            return from === undefined ? day : `${timeBinLabel(from, 'day')} – ${day}`;
           },
           labelPointStyle: context => ({
             pointStyle: markers.get(context.dataset.borderColor as string, context.dataset.label!),

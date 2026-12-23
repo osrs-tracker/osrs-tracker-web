@@ -268,8 +268,9 @@
                       {{ row.alch | number }}
                     }
                     @default {
-                      @let price = column.key === 'sell' ? row.sell : row.buy;
-                      @if (staleFor(row, view, column.key === 'sell' ? 'sell' : 'buy'); as age) {
+                      @let side = column.key === 'sell' ? 'sell' : 'buy';
+                      @let price = row[side];
+                      @if (staleFor(row, view, side); as age) {
                         <stale-price [age]="age">{{ price | number }}</stale-price>
                       } @else {
                         {{ price | number }}

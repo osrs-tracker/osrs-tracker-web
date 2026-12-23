@@ -6,7 +6,7 @@ export interface Paging<Request, Page> {
   readonly pages: Signal<Page[]>;
   readonly loading: Signal<boolean>;
   readonly failed: Signal<Request | undefined>;
-  /** What `failed` failed with */
+  /** Tells `load-error` whether the server or the connection is the problem */
   readonly error: Signal<unknown>;
   /** Loads a page, cancelling one still loading */
   load(request: Request): void;
@@ -17,8 +17,7 @@ interface PagingState<Request, Page> {
   list: object;
   pages: Page[];
   loading: boolean;
-  failed?: Request;
-  error?: unknown;
+  failure?: { request: Request; error: unknown };
 }
 
 /**
@@ -44,10 +43,10 @@ export function paging<Request, Page>(options: {
           if (untracked(state).list === list) state.update(current => ({ ...current, ...change(current) }));
         };
 
-        update(() => ({ loading: true, failed: undefined, error: undefined }));
+        update(() => ({ loading: true, failure: undefined }));
         return options.fetch(request).pipe(
           tap(page => update(current => ({ pages: [...current.pages, page] }))),
-          catchError((error: unknown) => (update(() => ({ failed: request, error })), EMPTY)),
+          catchError((error: unknown) => (update(() => ({ failure: { request, error } })), EMPTY)),
           finalize(() => update(() => ({ loading: false }))),
         );
       }),
@@ -58,8 +57,8 @@ export function paging<Request, Page>(options: {
   return {
     pages: computed(() => state().pages),
     loading: computed(() => state().loading),
-    failed: computed(() => state().failed),
-    error: computed(() => state().error),
+    failed: computed(() => state().failure?.request),
+    error: computed(() => state().failure?.error),
     load: request => loads.next(request),
   };
 }

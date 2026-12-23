@@ -11,6 +11,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { focusFromScript } from '@app/common/a11y/focus-from-script';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
 import { LucideRefreshCw } from '@lucide/angular';
 
@@ -96,7 +97,7 @@ export class LoadError {
       const target = this.focusOnceGone;
       if (!target) return;
       queueMicrotask(() => {
-        if (this.document.activeElement === this.document.body) focusFromScript(target);
+        if (this.document.activeElement === this.document.body) focusFromScript(target, { preventScroll: true });
       });
     });
     afterNextRender(() => this.analyticsService.trackEvent('load_error', { error_source: this.source() }));
@@ -112,7 +113,8 @@ export class LoadError {
     const goesAway = !!this.retryFocus() || (this.compact() ? inLink : !this.inline());
     if (this.document.activeElement === event.currentTarget) {
       const target = this.focusTarget();
-      if (goesAway) focusFromScript(target);
+      // Not scrolled to: the view reloads where it is
+      if (goesAway && target) focusFromScript(target, { preventScroll: true });
       else this.focusOnceGone = target;
     }
     this.retry.emit();
@@ -127,13 +129,6 @@ export class LoadError {
       (container ? (lastHeadingBefore(host, container) ?? container) : this.document.querySelector('h1'))
     );
   }
-}
-
-/** Focusable by script only, so it isn't a Tab stop. Not scrolled to: the view reloads where it is */
-function focusFromScript(target: HTMLElement | null): void {
-  if (!target) return;
-  if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-  target.focus({ preventScroll: true });
 }
 
 /** Status 0 is no answer at all: the connection, or a server out of reach */

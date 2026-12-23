@@ -22,6 +22,8 @@
   the old rows under the new filter, as if those were its results.
 - With volume on **Any**, Margins now puts the clock only on the price that's old. It showed on both, with the older
   one's age.
+- Just after 00:00 UTC, when the day has no trade volumes yet, both lists open as loading. They said "No items match
+  these filters" for a moment first.
 - On screens narrower than 768px, such as small tablets, both lists use the phone layout, with the other columns behind
   each row's arrow. The full table left almost no room for the item names there. Phones now show one column of numbers,
   the one the list is sorted by: with two, Margins cut every name to a letter or two on a small phone. The filter boxes

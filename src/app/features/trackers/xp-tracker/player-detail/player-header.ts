@@ -16,6 +16,7 @@ import { Player, PlayerStatus, PlayerType } from '@osrs-tracker/models';
 import { Icon } from '@app/common/icon/icon';
 import { CapitalizePipe } from '@app/common/format/capitalize-pipe';
 import { TimeAgoPipe } from '@app/common/format/time-ago-pipe';
+import { focusFromScript } from '@app/common/a11y/focus-from-script';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
 import { AccountTile } from '../account-tile';
 import { XpTrackerStore } from '../xp-tracker-store';
@@ -42,7 +43,7 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
           [href]="hiscoreUrl()"
         >
           <!-- a one-word name too wide for a narrow phone breaks inside the word, keeping the icon beside it -->
-          <h1 #name tabindex="-1" class="min-w-0 wrap-anywhere text-2xl sm:text-4xl leading-none font-bold">
+          <h1 #name class="min-w-0 wrap-anywhere text-2xl sm:text-4xl leading-none font-bold">
             {{ player.username | capitalizeWords }}
           </h1>
           <svg lucideExternalLink class="size-4.5 shrink-0 text-muted" />
@@ -157,7 +158,7 @@ export class PlayerHeader {
       afterNextRender(
         () => {
           if (this.document.activeElement === this.document.body) {
-            this.name().nativeElement.focus({ preventScroll: true });
+            focusFromScript(this.name().nativeElement, { preventScroll: true });
           }
         },
         { injector },
