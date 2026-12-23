@@ -1,5 +1,17 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DOCUMENT,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { Player, PlayerStatus, PlayerType } from '@osrs-tracker/models';
 import { Icon } from '@app/common/icon/icon';
 import { CapitalizePipe } from '@app/common/format/capitalize-pipe';
@@ -30,7 +42,7 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
           [href]="hiscoreUrl()"
         >
           <!-- a one-word name too wide for a narrow phone breaks inside the word, keeping the icon beside it -->
-          <h1 class="min-w-0 wrap-anywhere text-2xl sm:text-4xl leading-none font-bold">
+          <h1 #name tabindex="-1" class="min-w-0 wrap-anywhere text-2xl sm:text-4xl leading-none font-bold">
             {{ player.username | capitalizeWords }}
           </h1>
           <svg lucideExternalLink class="size-4.5 shrink-0 text-muted" />
@@ -52,7 +64,7 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
             type="button"
             class="link font-bold aria-disabled:text-muted aria-disabled:cursor-wait"
             [attr.aria-disabled]="retrying() || null"
-            (click)="retry.emit()"
+            (click)="onRetry($event)"
           >
             {{ retrying() ? 'Checking…' : 'Try again' }}
           </button>
@@ -111,6 +123,9 @@ export class PlayerHeader {
   private readonly analyticsService = inject(AnalyticsService);
   private readonly xpTrackerStore = inject(XpTrackerStore);
 
+  private readonly document = inject(DOCUMENT);
+  private readonly name = viewChild.required<ElementRef<HTMLElement>>('name');
+
   readonly playerDetail = input.required<Player>();
   readonly trackingState = input.required<TrackingState>();
   readonly trackedAt = input.required<string>();
@@ -127,6 +142,30 @@ export class PlayerHeader {
     const player = this.playerDetail();
     return `https://secure.runescape.com/m=hiscore_oldschool${this.hiscoreType(player)}/hiscorepersonal?user1=${encodeURIComponent(player.username)}`;
   });
+
+  /** Set by Try again when it had focus: the button goes once the hiscores respond */
+  private retryFocused = false;
+
+  constructor() {
+    const injector = inject(Injector);
+    effect(() => {
+      if (this.stale() || !this.retryFocused) return;
+      this.retryFocused = false;
+      afterNextRender(
+        () => {
+          if (this.document.activeElement === this.document.body) {
+            this.name().nativeElement.focus({ preventScroll: true });
+          }
+        },
+        { injector },
+      );
+    });
+  }
+
+  onRetry(event: Event): void {
+    this.retryFocused = this.document.activeElement === event.currentTarget;
+    this.retry.emit();
+  }
 
   toggleFavorite(): void {
     this.xpTrackerStore.toggleFavoritePlayer(this.playerDetail().username);

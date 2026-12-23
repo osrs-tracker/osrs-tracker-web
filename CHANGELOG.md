@@ -21,17 +21,23 @@
 - With volume on **Any**, Margins now puts the clock only on the price that's old. It showed on both, with the older
   one's age.
 - On screens narrower than 768px, such as small tablets, both lists use the phone layout, with the other columns behind
-  each row's arrow. The full table left almost no room for the item names there.
+  each row's arrow. The full table left almost no room for the item names there. Phones now show one column of numbers,
+  the one the list is sorted by: with two, Margins cut every name to a letter or two on a small phone. The filter boxes
+  no longer cut off their own text there.
 - The profit calculator's **Margin per item** is now **Margin before tax**, as the margin at the top of the page has the
   tax taken off, and **Max buy price for profit** is now **Break-even buy price**, as at that price you make nothing. A
   profit of exactly 0 is no longer green.
 
 ### Easier to read and use
 
+- News titles and the link to an item's other world are darker when you point at them in the light theme, where they
+  were just too light.
+- When the site's server is the problem, the player history and the players-online count say so, instead of asking you
+  to check your connection.
 - Amber text and icons, such as "Compare failed" and the clock on old prices, are darker in the light theme, where they
   were hard to read.
-- With a keyboard, **Show 25 more** goes on at the first new row, **Load more days** and the retry buttons in the lists
-  of players keep your place, and Escape closes any open explanation, also one opened with the mouse.
+- With a keyboard, **Show 25 more** goes on at the first new row, **Load more days** and the retry buttons keep your
+  place, and Escape closes any open explanation, also one opened with the mouse.
 - Screen readers now hear what the boss, raid, clue and minigame chart shows, how many series wait behind "+5", and that
   a chart or list is loading.
 - Long names of players and items show in full when you point at them, and cut-off lines in a player's tiles open on a

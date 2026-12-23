@@ -74,7 +74,7 @@ export function worldTile(world: PriceWorld, prices: WorldPrices, now: Date): Wo
           <span class="min-w-0 sm:truncate">{{ tile.world === 'hardcore' ? 'Hardcore Worlds' : 'Main' }}</span>
           <span
             class="max-sm:basis-full sm:ml-auto sm:shrink-0 text-xs font-bold"
-            [class]="current ? 'text-muted' : 'text-accent group-hover:text-strong'"
+            [class]="current ? 'text-muted' : 'text-accent group-hover:text-accent-hover'"
             >{{ current ? 'This page' : 'View →' }}</span
           >
         </span>

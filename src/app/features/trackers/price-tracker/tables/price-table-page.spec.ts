@@ -237,5 +237,14 @@ describe('PriceTablePage', () => {
       'Daily volume',
     ]);
     expect(details!.textContent).toContain('+339,990');
+
+    // sorted by another column, phones hide the profit too
+    const sort = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#price-table-sort')!;
+    sort.value = 'perLimit';
+    sort.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('dl').textContent).toContain('Profit');
   });
 });

@@ -25,6 +25,7 @@ export interface PlayerHistory {
   readonly today: Signal<HiscoreEntry | undefined>;
   readonly todayFailed: Signal<boolean>;
   readonly firstPageFailed: Signal<boolean>;
+  readonly firstPageError: Signal<unknown>;
   readonly previousPeriodFailed: Signal<boolean>;
   /** Also true during SSR, which doesn't fetch the live hiscores, so hydration doesn't change the page */
   readonly todayLoading: Signal<boolean>;
@@ -139,6 +140,7 @@ export function playerHistory(params: {
     todayFailed: computed(() => !!todayResource.error()),
     // not while Try again reloads it: error() keeps the failure until then
     firstPageFailed: computed(() => !!firstPage.error() && !firstPage.isLoading()),
+    firstPageError: firstPage.error,
     previousPeriodFailed: computed(() => !!previousPeriodStart.error()),
     todayLoading: computed(() => !todayResource.hasValue() && (!todayResource.error() || todayResource.isLoading())),
     loaded,
@@ -165,7 +167,10 @@ export function playerHistory(params: {
     retryLoadMore: () => loadMore(more.failed()?.size),
     reloadToday: () => todayResource.reload(),
     reloadPreviousPeriod: () => previousPeriodStart.reload(),
-    reloadFirstPage: () => firstPage.reload(),
+    reloadFirstPage: () => {
+      firstPage.reload();
+      if (previousPeriodStart.error()) previousPeriodStart.reload();
+    },
     retry: () => {
       todayResource.reload();
       if (firstPage.error()) firstPage.reload();

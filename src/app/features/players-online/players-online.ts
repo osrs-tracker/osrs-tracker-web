@@ -22,6 +22,7 @@ export default class PlayersOnline {
 
   readonly count = this.playerCountStore.count;
   readonly failed = this.playerCountStore.failed;
+  readonly error = this.playerCountStore.error;
   readonly frozen = this.playerCountStore.frozen;
   protected readonly frozenMessage = FROZEN_MESSAGE;
 

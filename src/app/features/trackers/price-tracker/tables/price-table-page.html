@@ -53,9 +53,9 @@
         (picked)="pickMembers($event)"
       />
 
-      <div [class]="isHighAlch() ? 'flex gap-x-4 max-lg:basis-full' : 'contents'">
+      <div [class]="isHighAlch() ? 'flex max-sm:flex-wrap gap-x-4 gap-y-3 max-lg:basis-full' : 'contents'">
         <div
-          class="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1 min-w-0 text-sm text-muted"
+          class="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1 min-w-0 max-sm:min-w-36 text-sm text-muted"
           [class]="isHighAlch() ? 'max-lg:flex-1' : 'max-sm:flex-1'"
         >
           <span class="flex items-center whitespace-nowrap">
@@ -82,7 +82,7 @@
 
         @if (isHighAlch()) {
           <div
-            class="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1 max-lg:flex-1 min-w-0 text-sm text-muted"
+            class="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1 max-lg:flex-1 min-w-0 max-sm:min-w-36 text-sm text-muted"
           >
             <span class="flex items-center whitespace-nowrap">
               <label for="price-table-buy-at">Buy at</label>
@@ -106,9 +106,9 @@
         }
       </div>
 
-      <!-- Below 768px there's no room for the headers' sort buttons beyond three columns -->
+      <!-- Below 768px there's no room for the headers' sort buttons beyond the few columns shown -->
       <div
-        class="md:hidden flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1 min-w-0 text-sm text-muted"
+        class="md:hidden flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1 min-w-0 max-sm:min-w-36 text-sm text-muted"
         [class]="isHighAlch() ? 'basis-full' : 'flex-1'"
       >
         <label class="whitespace-nowrap" for="price-table-sort">Sort by</label>
@@ -295,7 +295,7 @@
                   <p class="text-sm font-bold text-strong">{{ row.name }}</p>
                   <dl class="flex flex-col gap-1.5 mt-2 text-sm">
                     @for (column of detailColumns(); track column.key) {
-                      <div class="flex justify-between gap-4">
+                      <div class="flex justify-between gap-4" [class]="column.key === 'key' ? 'sm:hidden' : ''">
                         <dt class="text-muted">{{ column.label }}</dt>
                         <dd class="text-strong tabular-nums">{{ detailValue(row, column.key) }}</dd>
                       </div>
