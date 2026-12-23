@@ -119,8 +119,8 @@ export default class HowItWorks {
     {
       question: 'How long is history kept?',
       text:
-        '90 days of daily checks. A player who has been off the hiscores for 7 days stops being checked until someone ' +
-        'looks them up again.',
+        'Every daily check for 90 days, and one check per week after that. A player who has been off the hiscores for 7 ' +
+        'days stops being checked until someone looks them up again.',
     },
   ];
 

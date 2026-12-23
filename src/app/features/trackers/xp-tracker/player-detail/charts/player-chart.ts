@@ -1,6 +1,5 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { ActivityEnum, HiscoreEntry, SkillEnum, skillProgress } from '@osrs-tracker/models';
-import { format } from 'date-fns';
 import { Segmented, SegmentedOption } from '@app/common/ui/controls/segmented';
 import { ChartDisplay, ChartDisplaySwitch } from '@app/common/charts/chart-display-switch';
 import { LoadError } from '@app/common/ui/loading/load-error';
@@ -12,7 +11,8 @@ import { CHART_CATEGORIES } from './chart-categories';
 import { activitySeries, xpGainedSeries } from './log-chart-series';
 import { XpGainedChart } from './xp-gained-chart';
 import { Gains } from '../player-summary';
-import { ActivityView, ChartView, Period, PlayerView } from '../player-view';
+import { ALL_HISTORY, dayLabel, isLong, Period, periodName } from '../period';
+import { ActivityView, ChartView, PlayerView } from '../player-view';
 import { LucideClock } from '@lucide/angular';
 
 const TITLES: Record<ChartView, string> = {
@@ -22,6 +22,8 @@ const TITLES: Record<ChartView, string> = {
   clues: 'Clues',
   minigames: 'Minigames',
 };
+
+const LONG_LABELS: Partial<Record<Period, string>> = { 180: '6M', 365: '1Y', [ALL_HISTORY]: 'All' };
 
 interface CategoryCopy {
   title: string;
@@ -71,10 +73,19 @@ interface ChartHeading {
       <h2 #cardTitle class="text-xl font-bold text-strong">{{ title() }}</h2>
       <!-- also while a longer period loads, so the header keeps its place -->
       @if (state() !== 'empty') {
-        <div class="flex flex-wrap gap-2">
+        <!--
+          On phones the periods get a row of their own, under the title and the switch. On tablets too with more than
+          four, which don't fit beside the switch there. Not hydrated: at another tracking time than the server's the
+          browser starts with fewer periods, and Angular put the later ones in the server's buttons in the wrong order.
+        -->
+        @let ownRow = periods().length > 4;
+        <div class="flex flex-wrap gap-2" [class]="ownRow ? 'max-lg:contents' : 'max-sm:contents'">
           <segmented
+            ngSkipHydration
+            stretch
+            [class]="ownRow ? 'max-lg:order-last max-lg:w-full' : 'max-sm:order-last max-sm:w-full'"
             label="Period"
-            [options]="periods"
+            [options]="periods()"
             [value]="playerView.period()"
             (valueChange)="playerView.setPeriod($event)"
           />
@@ -152,13 +163,15 @@ interface ChartHeading {
               [data]="diffs()"
               [category]="category"
               [minigame]="minigame()"
-              [tableCaption]="h.title + ' per day, ' + period() + ', newest first'"
+              [tableCaption]="h.title + (weekly() ? ' per week, ' : ' per day, ') + period() + ', newest first'"
+              [weekly]="weekly()"
               [display]="display()"
             />
           } @else {
             <xp-gained-chart
               [data]="diffs()"
-              [tableCaption]="'XP gained per day, ' + period() + ', newest first'"
+              [tableCaption]="'XP gained per ' + (weekly() ? 'week, ' : 'day, ') + period() + ', newest first'"
+              [weekly]="weekly()"
               [display]="display()"
             />
           }
@@ -174,11 +187,15 @@ interface ChartHeading {
 export class PlayerChart {
   readonly playerView = inject(PlayerView);
 
-  readonly periods: SegmentedOption<Period>[] = ([7, 30, 60, 90] as const).map(days => ({
-    value: days,
-    label: `${days}D`,
-    title: `Last ${days} days`,
-  }));
+  readonly periods = computed<SegmentedOption<Period>[]>(() =>
+    this.playerView.periods().map(period => ({
+      value: period,
+      label: LONG_LABELS[period] ?? `${period}D`,
+      title: periodName(period).replace(/^./, first => first.toUpperCase()),
+    })),
+  );
+  /** One point per week instead of per day */
+  readonly weekly = computed(() => isLong(this.playerView.period()));
 
   readonly diffs = input.required<Gains[]>();
   readonly current = input<HiscoreEntry>();
@@ -207,7 +224,7 @@ export class PlayerChart {
     const since = this.since();
     const saved = this.savedPeriod();
     if (saved) return saved;
-    return since ? `since ${format(since, 'd MMM')}` : `last ${this.playerView.period()} days`;
+    return since ? `since ${dayLabel(since)}` : periodName(this.playerView.period());
   });
 
   readonly heading = computed(() => {

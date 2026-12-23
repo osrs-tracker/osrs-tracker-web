@@ -1,5 +1,5 @@
 import { ActivityEnum, SkillEnum } from '@osrs-tracker/models';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Gains } from '../player-summary';
 import { activitySeries, logTableRows, xpGainedSeries } from './log-chart-series';
 
@@ -88,7 +88,7 @@ describe('logTableRows', () => {
       diff(1, { [SkillEnum.Attack]: 50, [SkillEnum.Magic]: 0 }),
     ];
 
-    expect(logTableRows(xpGainedSeries(diffs), true).map(row => row.cells)).toEqual([
+    expect(logTableRows(xpGainedSeries(diffs), { cumulative: true }).map(row => row.cells)).toEqual([
       ['Sat 3 Oct', '2,000', '100'],
       ['Fri 2 Oct', '0', '0'],
       ['Thu 1 Oct', '0', '50'],
@@ -104,5 +104,31 @@ describe('logTableRows', () => {
       ['Thu 1 Oct', '2'],
     ]);
     expect(logTableRows([])).toEqual([]);
+  });
+
+  describe('per week', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("gives a week's days, with the year when it isn't this year", () => {
+      vi.useFakeTimers({ now: new Date(2027, 0, 6, 12), toFake: ['Date'] });
+      const week = (start: Date, days = 7): Gains => ({
+        ...diff(1, {}, { [ActivityEnum.Zulrah]: 1 }, days),
+        date: start,
+      });
+      const diffs = [
+        week(new Date(2027, 0, 11), 1),
+        week(new Date(2027, 0, 4)),
+        week(new Date(2026, 11, 28)),
+        week(new Date(2026, 11, 21)),
+      ];
+      const zulrah = activitySeries(diffs, new Set([ActivityEnum.Zulrah]));
+
+      expect(logTableRows(zulrah, { weekly: true }).map(row => row.cells[0])).toEqual([
+        '11 Jan',
+        '4 Jan – 10 Jan',
+        '28 Dec – 3 Jan',
+        '21 Dec – 27 Dec 2026',
+      ]);
+    });
   });
 });

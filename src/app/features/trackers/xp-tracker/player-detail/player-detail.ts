@@ -20,7 +20,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { overallOf, Player } from '@osrs-tracker/models';
-import { format } from 'date-fns';
+import { differenceInDays, format, isSameDay } from 'date-fns';
 import { EMPTY, catchError } from 'rxjs';
 import { LoadError } from '@app/common/ui/loading/load-error';
 import { Segmented, SegmentedOption } from '@app/common/ui/controls/segmented';
@@ -51,7 +51,8 @@ import { playerHistory } from './player-history';
 import { isGone, isStored } from './player-presence';
 import { LogNotice, PlayerLogs } from './player-logs';
 import { failedStatTilesFor, SavedDates, statTilesFor } from './stat-tiles';
-import { dailyGains, periodStart, periodSummary, totalGains } from './player-summary';
+import { dailyGains, periodStart, periodSummary, totalGains, weeklyGains } from './player-summary';
+import { dayLabel, dayRange, isLong } from './period';
 import { trackedDay } from './tracked-day';
 import { progressRun } from './progress-run';
 import { PlayerView } from './player-view';
@@ -146,6 +147,21 @@ export default class PlayerDetail implements OnInit {
 
   /** The gains count from the newest progress reset in the loaded history, so a reset reads as a new start */
   readonly run = computed(() => progressRun(this.history.entries(), this.history.today()));
+  /** `run` on through the weekly entries, once they're loaded: they can hold an earlier reset */
+  readonly longRun = computed(() =>
+    progressRun([...this.history.entries(), ...this.history.weekly()], this.history.today()),
+  );
+  /** The day log, Compare and Milestones stay on `run` */
+  private readonly periodRun = computed(() => (isLong(this.playerView.period()) ? this.longRun() : this.run()));
+  /** How far back the history goes: until a longer period has loaded it, the API's word for it */
+  private readonly historyDays = computed(() => {
+    const { entries, resetAt } = this.longRun();
+    const oldest = this.history.allLoaded() ? entries.at(-1)?.date : this.playerDetail()?.trackedSince;
+    const since = resetAt ?? oldest;
+    const until = this.history.current()?.date ?? new Date();
+    // trackedSince is a string at runtime
+    return since ? differenceInDays(until, new Date(since)) : 0;
+  });
   /** The history before the reset is no part of this run: the older pages can't add to it */
   readonly hasMore = computed(() => this.history.hasMore() && !this.run().resetAt);
 
@@ -191,12 +207,13 @@ export default class PlayerDetail implements OnInit {
     if (!this.history.loaded()) return { text: '' };
     const last = this.history.lastCheckedAt();
     if (!last) return { text: `No history saved at ${this.trackedAt()}` };
-    const to = format(this.dayOf(last), 'd\u00a0MMM');
+    const newest = this.dayOf(last);
     // unknown on another tracking time than the resolver's: only a lookup that finds the player returns it
-    const first = this.run().resetAt ?? this.playerDetail()?.trackedSince;
-    if (!first) return { text: `History until ${to}` };
-    const from = format(this.dayOf(first), 'd\u00a0MMM');
-    return from === to ? { text: `History from ${to}` } : { text: 'History', dates: `${from} to ${to}` };
+    const first = this.longRun().resetAt ?? this.playerDetail()?.trackedSince;
+    if (!first) return { text: `History until ${unbroken(dayLabel(newest))}` };
+    const oldest = this.dayOf(first);
+    if (isSameDay(oldest, newest)) return { text: `History from ${unbroken(dayLabel(newest))}` };
+    return { text: 'History', dates: dayRange(oldest, newest).map(unbroken).join(' to ') };
   });
   /** Without live hiscores the newest tracked entry stands in, so this only fails when there's none either */
   readonly hiscoresFailed = computed(
@@ -231,14 +248,15 @@ export default class PlayerDetail implements OnInit {
   readonly #skipped = computed(() => (this.history.today() || !this.history.todayFailed() ? 0 : 1));
   readonly periodDiffs = computed(() => {
     const current = this.history.current();
-    const entries = this.run().entries;
+    const entries = this.periodRun().entries;
     if (!current || !entries.length) return [];
     const { index } = periodStart(current, entries, this.playerView.period());
+    if (isLong(this.playerView.period())) return weeklyGains(current, entries.slice(0, index + 1));
     return this.allDiffs().slice(this.#skipped(), index + 1);
   });
   readonly chartState = computed(() => {
     if (!this.history.periodLoaded()) return 'loading';
-    return this.run().entries.length > 1 ? 'ready' : 'empty';
+    return this.periodRun().entries.length > 1 ? 'ready' : 'empty';
   });
 
   readonly emptyChartText = computed(() => {
@@ -275,7 +293,9 @@ export default class PlayerDetail implements OnInit {
   readonly summary = computed(() => {
     const current = this.history.current();
     if (!current) return undefined;
-    const compared = progressRun(this.history.comparedEntries(), this.history.today()).entries;
+    const compared = isLong(this.playerView.period())
+      ? this.longRun().entries
+      : progressRun(this.history.comparedEntries(), this.history.today()).entries;
     return periodSummary(current, compared, this.playerView.period());
   });
 
@@ -284,8 +304,8 @@ export default class PlayerDetail implements OnInit {
     const newest = this.history.lastCheckedAt();
     const oldest = this.periodDiffs().at(-1)?.date;
     if (!this.gone() || !newest) return undefined;
-    const to = format(this.dayOf(newest), 'd MMM');
-    return { newest: to, period: oldest ? `${format(oldest, 'd MMM')} to ${to}` : '' };
+    const to = this.dayOf(newest);
+    return { newest: dayLabel(to), period: oldest ? dayRange(oldest, to).join(' to ') : '' };
   });
 
   readonly skillGains = computed(() => totalGains(this.periodDiffs(), 'skills'));
@@ -333,6 +353,7 @@ export default class PlayerDetail implements OnInit {
       if (wasGone) return `${capitalise(this.username)} is on the hiscores again.`;
       return this.retried() ? 'The hiscores responded: these are today’s stats.' : null;
     });
+    this.playerView.connect(this.historyDays);
     inject(ModeRanks).connect({
       username: this.username,
       player: this.playerDetail,
@@ -484,4 +505,9 @@ export default class PlayerDetail implements OnInit {
  */
 function isTrackedFor(player: Player, scrapingOffset: number): boolean {
   return !!(player.scrapingOffsets?.includes(scrapingOffset) || player.pausedScrapingOffsets?.includes(scrapingOffset));
+}
+
+/** Keeps a date on one line */
+function unbroken(day: string): string {
+  return day.replaceAll(' ', '\u00a0');
 }

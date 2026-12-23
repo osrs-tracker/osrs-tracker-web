@@ -11,7 +11,8 @@ import { Segmented, SegmentedOption } from '@app/common/ui/controls/segmented';
 import { Skeleton } from '@app/common/ui/loading/skeleton';
 import { InfoTooltip } from '@app/common/ui/tooltip/info-tooltip';
 import { ChartSkill, SKILL_COLORS } from '../colors/skill-colors';
-import { Period, PlayerView } from '../player-view';
+import { DAILY_PERIODS, DailyPeriod } from '../period';
+import { PlayerView } from '../player-view';
 import { Milestone, milestones, MilestoneTarget } from './milestones';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -22,7 +23,6 @@ const TARGETS: SegmentedOption<MilestoneTarget>[] = [
   { value: '99', label: '99' },
   { value: '200m', label: '200M' },
 ];
-const PERIODS: Period[] = [7, 30, 60, 90];
 
 interface MilestoneRow {
   skill: string;
@@ -56,7 +56,7 @@ export class MilestonesCard {
   readonly lastCheckedAt = input.required<Date | undefined>();
 
   readonly targets: SegmentedOption<MilestoneTarget>[] = TARGETS;
-  readonly periods: Period[] = PERIODS;
+  readonly periods: readonly DailyPeriod[] = DAILY_PERIODS;
   readonly skeletonRows: string[] = ['w-24', 'w-20', 'w-28', 'w-22'];
 
   readonly period = this.playerView.milestonePeriod;
@@ -111,7 +111,7 @@ export class MilestonesCard {
   );
 
   setPeriod(value: string): void {
-    this.playerView.setMilestonePeriod(Number(value) as Period);
+    this.playerView.setMilestonePeriod(Number(value) as DailyPeriod);
   }
 
   pickTarget(target: MilestoneTarget): void {

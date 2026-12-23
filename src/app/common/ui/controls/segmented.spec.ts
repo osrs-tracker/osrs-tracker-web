@@ -83,4 +83,15 @@ describe('Segmented', () => {
     await fixture.whenStable();
     expect(buttons.map(button => button.tabIndex)).toEqual([-1, 0, -1]);
   });
+
+  it('moves focus to the checked option when the focused one goes', async () => {
+    const { fixture, buttons } = await render();
+    buttons[1].focus();
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('options', [OPTIONS[0]]);
+    fixture.componentRef.setInput('value', 7);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(buttons[0]);
+  });
 });

@@ -70,15 +70,15 @@ export class ActivityChart extends LogChart<'bar'> {
     () =>
       `${this.series()
         .map(({ name }) => name)
-        .join(', ')} gained per day over the period`,
+        .join(', ')} gained per ${this.weekly() ? 'week' : 'day'} over the period`,
   );
   readonly emptyText = computed(() => {
     if (this.category() === 'minigames') return 'No minigame totals gained in these days.';
     return this.#allSeries().length ? 'Everything below is switched off.' : 'Nothing gained in these days.';
   });
 
-  readonly tableColumns = computed(() => ['Day', ...this.series().map(({ name }) => name)]);
-  readonly tableRows = computed(() => logTableRows(this.series()));
+  readonly tableColumns = computed(() => [this.weekly() ? 'Week' : 'Day', ...this.series().map(({ name }) => name)]);
+  readonly tableRows = computed(() => logTableRows(this.series(), { weekly: this.weekly() }));
 
   toggle(name: string): void {
     this.playerView.pickActivity(this.category(), name);
@@ -93,7 +93,7 @@ export class ActivityChart extends LogChart<'bar'> {
   }
 
   protected chartOptions(): ChartOptions<'bar'> {
-    return merge(logChartOptions<'bar'>(this.#markers), {
+    return merge(logChartOptions<'bar'>(this.#markers, this.weekly), {
       datasets: {
         bar: { borderRadius: 2, maxBarThickness: 32, borderSkipped: false },
       },

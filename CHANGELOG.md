@@ -21,6 +21,13 @@
   of its own.
 - **Compare** shows the exact XP gained when it lists only what changed, no longer cuts off long names, and shows a
   change in rank as a number with a plus or a minus.
+- A player's chart can go back further than 90 days: **6M**, **1Y** and **All** appear once there's that much history,
+  and show the gains per week. We used to delete everything older than 90 days; now we keep one check per week from
+  before that. That starts with late September 2026, so **6M** is the first to show up, around New Year. **60D** makes
+  room for it.
+- On phones, the chart's periods have a row of their own under its title, so they no longer push the **Chart** and
+  **Table** switch around.
+- Dates such as "History since 24 Sep" include the year when it isn't this year.
 
 ### Price pages
 

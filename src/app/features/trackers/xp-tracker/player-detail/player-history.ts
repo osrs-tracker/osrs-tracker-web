@@ -7,12 +7,15 @@ import { JagexHiscoreTable, OsrsProxyRepo } from '@app/common/api/osrs-proxy-rep
 import { OsrsTrackerRepo } from '@app/common/api/osrs-tracker-repo';
 import { isNotFound } from '@app/core/routing/resolver-error';
 import { paging } from '@app/common/paging/paging';
+import { isLong } from './period';
 
 /** 8 entries: the last week and the check it starts from. Longer periods load up to 91. */
 const DEFAULT_SIZE = 8;
 const MORE_SIZE = 7;
-/** The history is kept for about 90 days, so 90 days and today is all there is */
+/** The daily entries are kept for about 90 days, so 90 days and today is all there is; before that, one per week */
 export const PERIOD_SIZE = 91;
+/** The most the API returns at once */
+const WEEKLY_SIZE = 100;
 
 interface PageRequest {
   offset: number;
@@ -38,6 +41,13 @@ export interface PlayerHistory {
   readonly entries: Signal<HiscoreEntry[]>;
   /** `entries` and, when older, the check the period before starts from, so the stat tiles can compare the two */
   readonly comparedEntries: Signal<HiscoreEntry[]>;
+  /**
+   * The stored weekly entries from before `entries`, newest first. They load once a period over 90 days is picked, and
+   * stay out of `entries`, as its next page is fetched from its length.
+   */
+  readonly weekly: Signal<HiscoreEntry[]>;
+  /** `entries` and `weekly` are all there is */
+  readonly allLoaded: Signal<boolean>;
   readonly hasMore: Signal<boolean>;
   /** The period's history is in (or there's no more, or it failed), so the chart is drawn once, complete */
   readonly periodLoaded: Signal<boolean>;
@@ -58,6 +68,8 @@ export interface PlayerHistory {
   loadMore(size?: number): void;
   /** Loads as much as the failed load asked for (a longer period asks for more than a week) */
   retryLoadMore(): void;
+  /** Loads what `periodCutShort` misses */
+  retryPeriod(): void;
   reloadToday(): void;
   reloadPreviousPeriod(): void;
   /** After tracking starts at the offset, which stores its first entry, or when the first page failed */
@@ -92,6 +104,12 @@ export function playerHistory(params: {
   const morePages = more.pages;
   const loadingMore = more.loading;
   const loadMoreFailed = computed(() => !!more.failed());
+
+  const weeklyPages = paging({
+    reset: offset,
+    fetch: ({ offset, skip }: Omit<PageRequest, 'size'>) =>
+      osrsTrackerRepo.getPlayerHiscores(username, offset, WEEKLY_SIZE, skip, 'weekly'),
+  });
 
   const todayResource = rxResource({
     params: () => (isBrowser && enabled() && live() ? { username, offset: offset(), table: table() } : undefined),
@@ -128,7 +146,11 @@ export function playerHistory(params: {
   const periodSize = (days: number): number => Math.min(days + 1, PERIOD_SIZE);
   const isLoaded = (days: number): boolean =>
     loaded() && (entries().length >= periodSize(days) || !hasMore() || loadMoreFailed());
-  const periodLoaded = computed(() => isLoaded(period()));
+  const weeklyFailed = computed(() => !!weeklyPages.failed());
+  /** A shorter page is the last one */
+  const weeklyEnded = computed(() => weeklyPages.pages().some(page => page.length < WEEKLY_SIZE));
+  const dailyEnded = computed(() => loaded() && (entries().length >= PERIOD_SIZE || !hasMore()));
+  const periodLoaded = computed(() => isLoaded(period()) && (!isLong(period()) || weeklyEnded() || weeklyFailed()));
 
   function loadMore(size: number = MORE_SIZE): void {
     more.load({ offset: offset(), size, skip: entries().length });
@@ -139,6 +161,14 @@ export function playerHistory(params: {
     if (!loaded() || entries().length >= needed || !hasMore()) return;
     untracked(() => {
       if (!loadingMore()) loadMore(needed - entries().length);
+    });
+  });
+
+  effect(() => {
+    if (!isBrowser || !enabled() || !isLong(period()) || weeklyEnded() || weeklyFailed()) return;
+    const request = { offset: offset(), skip: weeklyPages.pages().flat().length };
+    untracked(() => {
+      if (!weeklyPages.loading()) weeklyPages.load(request);
     });
   });
 
@@ -160,9 +190,24 @@ export function playerHistory(params: {
       const oldest = entries().at(-1);
       return start && oldest && start.date < oldest.date ? [...entries(), start] : entries();
     }),
+    weekly: computed(() => {
+      // not after a part of the daily entries: the days between would read as one long gap
+      if (!dailyEnded()) return [];
+      const oldest = entries().at(-1);
+      // around the API's nightly clean-up, a day can be in both
+      return weeklyPages
+        .pages()
+        .flat()
+        .filter(entry => !oldest || entry.date < oldest.date);
+    }),
+    allLoaded: computed(() => dailyEnded() && weeklyEnded()),
     hasMore,
     periodLoaded,
-    periodCutShort: computed(() => entries().length < periodSize(period()) && hasMore() && loadMoreFailed()),
+    periodCutShort: computed(
+      () =>
+        (entries().length < periodSize(period()) && hasMore() && loadMoreFailed()) ||
+        (isLong(period()) && weeklyFailed()),
+    ),
     milestonePeriodLoaded: computed(() => isLoaded(milestonePeriod())),
     comparedLoaded: computed(
       // not while it reloads after failing ('reloading'): the tiles stay, showing the failure until it's in
@@ -176,6 +221,12 @@ export function playerHistory(params: {
     loadMore,
     // the size that failed, from the entries loaded now
     retryLoadMore: () => loadMore(more.failed()?.size),
+    retryPeriod: () => {
+      const failedDays = more.failed();
+      const failedWeeks = weeklyPages.failed();
+      if (failedDays) loadMore(failedDays.size);
+      if (failedWeeks) weeklyPages.load(failedWeeks);
+    },
     reloadToday: () => todayResource.reload(),
     reloadPreviousPeriod: () => previousPeriodStart.reload(),
     reloadFirstPage: () => {
