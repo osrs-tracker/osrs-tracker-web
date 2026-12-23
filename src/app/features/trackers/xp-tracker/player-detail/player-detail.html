@@ -15,16 +15,24 @@
       [resetAt]="run().resetAt"
       [stale]="stale()"
       [retrying]="retrying()"
+      [missed]="missed()"
+      [gone]="gone()"
+      [savedHistory]="savedHistory()"
       (retry)="reloadToday()"
     />
 
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4">
+    @if (gone()) {
+      <gone-notice [text]="goneText()" />
+    }
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4" [class.hidden]="nothingSaved()">
       @if (statTiles(); as tiles) {
         @for (tile of tiles; track tile.label) {
           <stat-tile
             [label]="tile.label"
             [value]="tile.value"
             [sub]="tile.sub"
+            [subEnd]="tile.subEnd ?? ''"
             [tone]="tile.tone"
             [tip]="tile.tip ?? ''"
             [subTip]="tile.subTip ?? ''"
@@ -48,7 +56,10 @@
     </div>
   </header>
 
-  <div class="max-w-page mx-auto px-4 sm:px-6 pt-6 pb-18 grid items-start gap-6 md:grid-player-tablet lg:grid-player">
+  <div
+    class="max-w-page mx-auto px-4 sm:px-6 pt-6 pb-18 grid items-start gap-6 md:grid-player-tablet lg:grid-player"
+    [class.hidden]="nothingSaved()"
+  >
     <aside class="contents md:flex md:flex-col md:gap-6 md:col-start-1 md:row-start-1 md:row-span-2 min-w-0">
       <!--
         Skills, Bosses, Raids or Other: beside the chart, so on phones it comes first. It hydrates when the browser is
@@ -74,9 +85,9 @@
 
       <!--
         When each skill reaches its next level, 99 or 200M (#250): on phones after the chart, so it hydrates
-        when scrolled to. A new player's single entry has nothing to project from.
+        when scrolled to. A new player's single entry has nothing to project from, nor has one who left the hiscores.
       -->
-      @if (!history.firstPageFailed() && (!history.loaded() || run().entries.length > 1)) {
+      @if (!gone() && !history.firstPageFailed() && (!history.loaded() || run().entries.length > 1)) {
         @defer (on immediate; hydrate on viewport) {
           <milestones-card
             class="order-3"
@@ -105,6 +116,7 @@
         [diffs]="periodDiffs()"
         [current]="history.current()"
         [since]="summary()?.since"
+        [savedPeriod]="savedDates()?.period"
         [state]="chartState()"
         [minigame]="chartedMinigame()"
         [emptyText]="emptyChartText()"

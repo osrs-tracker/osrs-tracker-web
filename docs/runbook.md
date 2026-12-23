@@ -49,6 +49,8 @@ FreekMencke/fremen-cluster's `cluster/osrs-tracker/flux.yaml`, not here.
 - **429 Too Many Requests:** Traefik's per-client limits in `osrs-tracker-web.yaml` (50 requests/s average, burst 250,
   200 in flight). Expected for an aggressive crawler; if real visitors hit it, raise them there and merge to `main`.
 - **Player or item pages 503 while the pods are healthy:** an upstream is down, see "Known upstream failures" below.
+- **Link preview images (`/og/…`) 503 with `Retry-After`:** 10 are already in progress on that pod (`MAX_IN_PROGRESS` in
+  `routers/og-images.ts`). It passes by itself; the pages aren't affected.
 - **A page shows stale data after an API change:** pre-rendered pages are served from the page cache until their next
   refresh (`/` every 5 min, the changelog hourly, How it works, privacy and terms daily). Wait, or have the user run
   `kubectl -n osrs-tracker rollout restart deploy/osrs-tracker-web`; see "Page cache" in the project skill.

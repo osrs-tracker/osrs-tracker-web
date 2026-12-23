@@ -63,6 +63,8 @@ export interface ModeRanksSource {
   player: Signal<Player | null>;
   /** The hiscore the page shows, for the Defence level */
   hiscore: Signal<HiscoreEntry | undefined>;
+  /** False for a player who left the hiscores, who is on none of these tables either */
+  live: Signal<boolean>;
 }
 
 /**
@@ -78,13 +80,14 @@ export class ModeRanks {
   readonly #wanted = signal(false);
 
   readonly #mode = computed(() => {
-    const player = this.#source()?.player();
-    return player ? modeTable(player) : undefined;
+    const source = this.#source();
+    const player = source?.player();
+    return player && source!.live() ? modeTable(player) : undefined;
   });
   readonly #build = computed(() => {
     const source = this.#source();
     const player = source?.player();
-    return player ? buildTable(player, source!.hiscore()) : undefined;
+    return player && source!.live() ? buildTable(player, source!.hiscore()) : undefined;
   });
 
   readonly #modeRanks = this.ranksOn(this.#mode);

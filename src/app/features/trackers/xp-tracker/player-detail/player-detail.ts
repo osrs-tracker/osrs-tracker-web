@@ -20,6 +20,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { overallOf, Player } from '@osrs-tracker/models';
+import { format } from 'date-fns';
 import { EMPTY, catchError } from 'rxjs';
 import { LoadError } from '@app/common/ui/loading/load-error';
 import { Segmented, SegmentedOption } from '@app/common/ui/controls/segmented';
@@ -32,6 +33,7 @@ import { timeAgo } from '@app/common/format/time-ago-pipe';
 import { liveTable, OsrsProxyRepo } from '@app/common/api/osrs-proxy-repo';
 import { OsrsTrackerRepo } from '@app/common/api/osrs-tracker-repo';
 import { announceChanges, Announcer } from '@app/common/a11y/announcer';
+import { focusFromScript } from '@app/common/a11y/focus-from-script';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
 import { isHumanVisitor } from '@app/core/platform/human-visitor';
 import { isNotFound, resolverErrorHandler } from '@app/core/routing/resolver-error';
@@ -43,10 +45,12 @@ import { SkillsCard } from './hiscores/skills-card';
 import { PlayerChart } from './charts/player-chart';
 import { CompareDays } from './compare/compare-days';
 import { DAY_PARAM, readComparePicks, writeComparePicks } from './compare/compare-url';
-import { PlayerHeader } from './player-header';
+import { GoneNotice } from './gone-notice';
+import { PlayerHeader, SavedHistory } from './player-header';
 import { playerHistory } from './player-history';
+import { isGone, isStored } from './player-presence';
 import { LogNotice, PlayerLogs } from './player-logs';
-import { failedStatTilesFor, statTilesFor } from './stat-tiles';
+import { failedStatTilesFor, SavedDates, statTilesFor } from './stat-tiles';
 import { dailyGains, periodStart, periodSummary, totalGains } from './player-summary';
 import { trackedDay } from './tracked-day';
 import { progressRun } from './progress-run';
@@ -65,6 +69,7 @@ const LOG_VIEWS: SegmentedOption<LogView>[] = [
   templateUrl: './player-detail.html',
   imports: [
     CompareDays,
+    GoneNotice,
     LoadError,
     MilestonesCard,
     PlayerChart,
@@ -120,12 +125,21 @@ export default class PlayerDetail implements OnInit {
   private readonly hiscoreTable = computed(() => liveTable(this.playerDetail()?.type));
   private readonly rankLabel = computed(() => rankLabel(this.playerDetail()?.type));
 
+  /** Decided from the stored player alone, so the server renders it: nothing moves when the lookup answers */
+  readonly gone = computed(() => {
+    const player = this.playerDetail();
+    return !!player && isGone(player);
+  });
+  private readonly live = computed(() => !this.gone());
+  private readonly lookupNotFound = signal(false);
+
   readonly history = playerHistory({
     username: this.username,
     offset: this.scrapingOffset,
     table: this.hiscoreTable,
     // the resolved player, not playerDetail: trackPlayer replacing it mustn't restart the requests
     enabled: computed(() => !!this.player()),
+    live: this.live,
     period: this.playerView.period,
     milestonePeriod: this.playerView.milestonePeriod,
   });
@@ -141,17 +155,49 @@ export default class PlayerDetail implements OnInit {
   private readonly retried = signal(false);
   // only after Try again: the first load, and SSR (which never asks the hiscores), aren't a retry
   readonly retrying = computed(() => this.retried() && this.history.todayLoading());
+  /** The hiscores answered without a stored player, who isn't gone yet: they miss one now and then */
+  readonly missed = computed(() => {
+    const player = this.playerDetail();
+    if (!player || !isStored(player) || this.gone() || this.history.today()) return false;
+    return this.lookupNotFound() || this.history.todayNotFound();
+  });
   readonly stale = computed(
     () =>
-      !this.history.today() &&
-      !!this.history.entries().length &&
-      (this.history.todayFailed() || !!this.playerDetail()?.refreshFailed),
+      this.missed() ||
+      (!this.gone() &&
+        !this.history.today() &&
+        !!this.history.entries().length &&
+        (this.history.todayFailed() || !!this.playerDetail()?.refreshFailed)),
   );
-  readonly staleNotice = computed(
-    () =>
-      `The hiscores aren’t responding, so these are ${capitalise(this.playerDetail()?.username ?? '')}’s stats from ` +
-      `${timeAgo(this.history.lastCheckedAt())}.`,
+  readonly staleNotice = computed(() => {
+    const name = capitalise(this.playerDetail()?.username ?? '');
+    const checkedAt = this.history.lastCheckedAt();
+    if (!this.missed())
+      return `The hiscores aren’t responding, so these are ${name}’s stats from ${timeAgo(checkedAt)}.`;
+    const stats = checkedAt ? `, so these are their stats from ${format(checkedAt, 'EEE d MMM')}` : '';
+    return `${name} isn’t on the hiscores right now${stats}.`;
+  });
+
+  readonly goneText = computed(() => {
+    const checkedAt = this.history.lastCheckedAt();
+    const lastFound = checkedAt ? `Last found on ${format(checkedAt, 'EEE d MMMM')}. ` : '';
+    return `${lastFound}They may have changed their name, been banned or dropped out of the rankings.`;
+  });
+  /** The visitor's tracking time has no entries, and the hiscores have nothing to show in their place */
+  readonly nothingSaved = computed(
+    () => (this.gone() || this.missed()) && this.history.loaded() && !this.history.entries().length,
   );
+  readonly savedHistory = computed<SavedHistory>(() => {
+    if (!this.history.loaded()) return { text: '' };
+    const last = this.history.lastCheckedAt();
+    if (!last) return { text: `No history saved at ${this.trackedAt()}` };
+    const to = format(last, 'd\u00a0MMM');
+    // unknown on another tracking time than the resolver's: only a lookup that finds the player returns it
+    const first = this.run().resetAt ?? this.playerDetail()?.trackedSince;
+    if (!first) return { text: `History until ${to}` };
+    const from = format(first, 'd\u00a0MMM');
+    return from === to ? { text: `History from ${to}` } : { text: 'History', dates: `${from} to ${to}` };
+  });
   /** Without live hiscores the newest tracked entry stands in, so this only fails when there's none either */
   readonly hiscoresFailed = computed(
     () =>
@@ -197,6 +243,7 @@ export default class PlayerDetail implements OnInit {
 
   readonly emptyChartText = computed(() => {
     const name = capitalise(this.username);
+    if (this.gone()) return `Only one check of ${name} was saved, which leaves no gains to show.`;
     if (this.trackingFailed()) return `${name} isn’t tracked at ${this.trackedAt()}, as tracking couldn’t start.`;
     return this.trackingState() === 'untracked'
       ? `${name} isn’t tracked at ${this.trackedAt()} yet. Once they’re looked up, this chart shows what they gain each day.`
@@ -204,6 +251,7 @@ export default class PlayerDetail implements OnInit {
   });
 
   readonly logNotice = computed<LogNotice | undefined>(() => {
+    if (this.gone()) return undefined;
     switch (this.trackingState()) {
       case 'started':
         return {
@@ -234,6 +282,15 @@ export default class PlayerDetail implements OnInit {
     return periodSummary(current, compared, this.playerView.period());
   });
 
+  /** Set for a gone player, whose last days aren't the last days */
+  readonly savedDates = computed<SavedDates | undefined>(() => {
+    const newest = this.history.lastCheckedAt();
+    const oldest = this.periodDiffs().at(-1)?.date;
+    if (!this.gone() || !newest) return undefined;
+    const to = format(newest, 'd MMM');
+    return { newest: to, period: oldest ? `${format(oldest, 'd MMM')} to ${to}` : '' };
+  });
+
   readonly skillGains = computed(() => totalGains(this.periodDiffs(), 'skills'));
   readonly activityGains = computed(() => totalGains(this.periodDiffs(), 'activities'));
   readonly chartedMinigame = computed(
@@ -259,17 +316,32 @@ export default class PlayerDetail implements OnInit {
       this.playerView.period(),
       this.history.previousPeriodFailed(),
       this.rankLabel(),
+      this.savedDates(),
     );
   });
 
   constructor() {
     // The notice appears after the page loaded, when today's hiscores fail: a status region added with it isn't read
     // Try again changes only its own text, so its start and outcome are announced here too
+    let wasGone = false;
     announceChanges(() => {
-      if (this.stale()) return this.retrying() ? 'Checking the hiscores…' : this.staleNotice();
+      if (this.gone()) {
+        wasGone = true;
+        return `No longer on the hiscores. ${this.goneText()}`;
+      }
+      if (this.stale()) {
+        wasGone = false; // so Try again's outcome is read, not that they're back
+        return this.retrying() ? 'Checking the hiscores…' : this.staleNotice();
+      }
+      if (wasGone) return `${capitalise(this.username)} is on the hiscores again.`;
       return this.retried() ? 'The hiscores responded: these are today’s stats.' : null;
     });
-    inject(ModeRanks).connect({ username: this.username, player: this.playerDetail, hiscore: this.history.current });
+    inject(ModeRanks).connect({
+      username: this.username,
+      player: this.playerDetail,
+      hiscore: this.history.current,
+      live: this.live,
+    });
 
     effect(() => {
       const added = this.daysAdded;
@@ -309,7 +381,7 @@ export default class PlayerDetail implements OnInit {
   ngOnInit(): void {
     if (!this.player()) return;
     if (this.isBrowser) this.xpTrackerStore.pushRecentPlayer(this.player()!.username);
-    else this.preloadLiveHiscores();
+    else if (!this.gone()) this.preloadLiveHiscores();
     if (this.isHumanVisitor) this.trackPlayer();
   }
 
@@ -339,6 +411,8 @@ export default class PlayerDetail implements OnInit {
     if (this.retrying()) return;
     this.retried.set(true);
     this.history.reloadToday();
+    // a lookup that finds them ends the API's count of missed checks
+    if (this.missed() && this.isHumanVisitor) this.trackPlayer();
     this.analyticsService.trackEvent('retry', { error_source: 'player-stale' });
   }
 
@@ -356,6 +430,16 @@ export default class PlayerDetail implements OnInit {
     this.document.head.appendChild(link);
   }
 
+  /** The notice's search box goes with the notice when the player is back: the name takes the focus it had */
+  private updatePlayer(player: Player): void {
+    const focusInNotice = !!this.document.activeElement?.closest('gone-notice');
+    this.playerDetail.set(player);
+    if (!focusInNotice || this.gone()) return;
+    afterNextRender(() => focusFromScript(this.document.querySelector('h1')!, { preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
   trackPlayer(): void {
     const offset = this.scrapingOffset();
     this.trackFailure.set(undefined);
@@ -365,9 +449,11 @@ export default class PlayerDetail implements OnInit {
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         catchError((err: unknown) => {
-          // like the GET: not found shows the not-found state, the hiscores being down the error page (the handler
-          // rethrows); after any other failure the page still shows the player it resolved, with a retry
-          if (isNotFound(err)) this.playerDetail.set(null);
+          // like the GET: not found shows the not-found state, unless there's a history to keep on the page; the hiscores
+          // being down shows the error page (the handler rethrows); after any other failure the page still shows the
+          // player it resolved, with a retry
+          if (isNotFound(err) && isStored(this.playerDetail()!)) this.lookupNotFound.set(true);
+          else if (isNotFound(err)) this.playerDetail.set(null);
           else if (err instanceof HttpErrorResponse && err.status === 503) return this.#pageErrorHandler(err);
           else this.trackFailure.set({ error: err });
           return EMPTY;
@@ -377,7 +463,8 @@ export default class PlayerDetail implements OnInit {
         next: player => {
           if (!player) return; // the API took us for a bot and recorded nothing
           const wasTracked = isTrackedFor(this.playerDetail()!, offset);
-          this.playerDetail.set(player);
+          this.lookupNotFound.set(false);
+          this.updatePlayer(player);
           this.trackFailure.set(
             player.refreshFailed ? { hint: 'The hiscores aren’t responding. Try again in a minute.' } : undefined,
           );

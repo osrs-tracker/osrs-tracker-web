@@ -184,6 +184,8 @@ export class PlayerChart {
   readonly current = input<HiscoreEntry>();
   /** Where the diffs start, when it isn't the period's first day: the history is shorter, or has a gap there */
   readonly since = input<Date>();
+  /** The diffs' dates, for a player who left the hiscores: their last days aren't the last days */
+  readonly savedPeriod = input<string>();
   /** `empty` until there's a second entry to compare with */
   readonly state = input.required<'loading' | 'empty' | 'ready'>();
   readonly emptyText = input('');
@@ -203,6 +205,8 @@ export class PlayerChart {
 
   readonly period = computed(() => {
     const since = this.since();
+    const saved = this.savedPeriod();
+    if (saved) return saved;
     return since ? `since ${format(since, 'd MMM')}` : `last ${this.playerView.period()} days`;
   });
 

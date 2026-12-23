@@ -16,6 +16,21 @@ Choices that look like accidents without their context: what was decided, why, a
 - **Not changed:** Compare names a check by its UTC date, which is in its URL, so at a negative offset it's one day
   behind the day log.
 
+## A player is gone after a second missed check (2026-12-23)
+
+- **Context:** a lookup's 404 replaced the whole player page with "No player called …", hiding up to 90 days of history.
+  Jagex answers 404 for a renamed, banned or unranked player alike, and now and then for one who is still there.
+- **Decision:** `isGone` (`xp-tracker/player-detail/player-presence.ts`) shows the "No longer on the hiscores" notice
+  only once the API's streak of 404s (`hiscoreNotFoundSince`) is over 25 hours old, so it holds a second daily check
+  with an hour to spare, or once the API paused the player. A single 404 only changes the line under the name. It's
+  decided from the stored player, not from the lookup's answer, so the server renders it and nothing moves after load.
+  Such a page asks for no live hiscores and dates its numbers. It stays a 200 with the same title and canonical while
+  there's a history; the API leaves these players out of the sitemap, and deletes them after about 90 days, which makes
+  the page a 404.
+- **Without the field:** an API that doesn't send `hiscoreNotFoundSince` still gives the notice for a paused player,
+  after 7 days.
+- **Revisit:** if Jagex's hiscores start to tell a renamed player from a banned one, or miss players for days.
+
 ## Hardcore Worlds is a band under the players-online total, not a stack (2026-11-19)
 
 - **Context:** players on Hardcore Worlds are inside `total`, `members` and `f2p` (a subset, recorded as `hardcore` from
@@ -360,6 +375,12 @@ Choices that look like accidents without their context: what was decided, why, a
   `__dirname`, which fails inside the bundle; satori now inlines that wasm. Specs never render a card, so check a bump
   in the production build (render each card route). Like browsers, satori defaults to `content-box`: `el()`
   (`og/card-kit.ts`) makes every element `border-box`, as Tailwind does on the site.
+- **One at a time (2026-12-23):** all cards share a queue (`og/drawing-queue.ts`) that draws one at a time and then
+  pauses for as long as the drawing took, so pages stay fast. At most 10 are in progress per replica, loading their data
+  included; a new one past that answers a 503 with `no-store` and `Retry-After`, so neither a chat app nor a cache keeps
+  it, before anything is loaded for it. Cached cards and requests for a card in progress don't count, and an outdated
+  card is served for another 5 minutes instead. Drawing in a worker thread was left out: it needs a bundle of its own
+  and more memory, and the pauses are enough.
 - **Fonts:** satori lays out kerning and turns on OpenType features through HarfBuzz (`tabular-nums` for the tiles'
   values), but can't read a variable font: loading the site's `SOLIX-Variable.woff2` breaks every font. `og/fonts/`
   holds the SOLIX release's static `ttf/SOLIX-Regular.ttf` (400) and `ttf/SOLIX-SemiBold.ttf` (600) as they are, outside
@@ -753,6 +774,16 @@ Choices that look like accidents without their context: what was decided, why, a
   cache hit in about 1 ms instead of a render of about 100 to 150 ms and for serving the last good render when the API
   fails. `/players-online`, rendered every minute (2,880 renders a day), had no requests yet, so it renders per request
   like the other pages (about 50 to 125 ms).
+- **Update (2026-12-23):** a render whose API requests fail still answers 200, with error boxes, and used to replace the
+  good copy of Home. The app now reports a render's failed requests to the auto-generator
+  (`ssrFailedRequestInterceptor`, through Angular's `REQUEST_CONTEXT`, so nothing about it is in the response), which
+  then keeps the last full page, logs what failed and renders again after a minute (`autoGenerateRetry`) instead of
+  five. One failed block (only the news) counts as much as all of them: a whole page a little old beats a fresh one with
+  a hole. The full page is kept for 24 hours (`pageCache.ttl`): it holds only the news and which players and items were
+  looked up, as the browser loads their XP and prices, so within a day it's at most one daily check behind. With no full
+  page (a pod that starts while the API is down), the page with error boxes is cached, so readiness doesn't wait and
+  visitors don't add to the API's load; their browsers load the missing blocks themselves. Failed requests with
+  `SSR_TIMEOUT` don't count, as they render as loading. An API that answers 200 with empty lists isn't noticed.
 - **Revisit:** above 2 replicas, or if the auto-generated page list grows a lot.
 
 ## Production-only configuration (2026-10-04)
