@@ -1,3 +1,27 @@
+## 2026-12-23
+
+### Fixes
+
+- With OSRS Tracker open in two tabs, a favourite or recent lookup added in one tab is no longer lost when you add one
+  in the other: the tabs now keep each other's lists up to date.
+- The site works when your browser blocks site data or its storage is full. Its buttons stopped responding then, and it
+  ignored your dark theme; now your choices just last until you close the page.
+- Leaving a page that failed to load before its error message showed no longer breaks the Back button.
+- Price changes no longer stay blank for the rest of your visit when you open the site just after midnight UTC, before
+  yesterday's prices are in.
+- A skill just short of its next level no longer says "100% to level 70" in its tooltip.
+
+### Behind the scenes
+
+- A link with broken characters in it now gets a "bad request" answer instead of a server error, and the address of an
+  asset folder a "not found" page instead of redirecting in circles.
+- The limit on simultaneous requests now counts per visitor. It counted everyone together, so one heavy crawler could
+  have used it up for the whole site.
+- The changelog page no longer waits without end when GitHub, where it's read from, doesn't answer.
+- Scrolling does a little less work: the menu no longer has the page check itself on every scroll step.
+- The server stops with a clear error when it can't start listening, and its containers have fewer permissions.
+- Dependency updates: Angular 22.3 and the libraries that read HTML on the server, for their security fixes.
+
 ## 2026-12-09
 
 ### Behind the scenes

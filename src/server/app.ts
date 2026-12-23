@@ -3,6 +3,7 @@ import { requestLogger, type Logger } from '@osrs-tracker/logger';
 import express, { NextFunction, Request, Response, Router } from 'express';
 import { angularCacheMiddleware } from './middleware/angular-cache';
 import { applyCspNonce, cspNonceMiddleware } from './middleware/csp-nonce';
+import { malformedPathMiddleware } from './middleware/malformed-path';
 import { metricsMiddleware } from './middleware/metrics';
 import { missingAssetMiddleware } from './middleware/missing-asset';
 import { protocolRelativeMiddleware } from './middleware/protocol-relative';
@@ -47,6 +48,7 @@ export function createApp({
     cspNonceMiddleware(),
     securityMiddleware(),
     protocolRelativeMiddleware(), // 404 for `//host` paths, which Angular SSR rejects with an error
+    malformedPathMiddleware(), // 400 for paths that can't be decoded, such as `%E0`
     createRedirectRouter(), // 301 for paths that moved, instead of Angular's 302
     trailingSlashMiddleware(), // Redirect `/path/` to `/path`, so each page has one URL and pre-rendered ones hit the cache
     angularCacheMiddleware(),

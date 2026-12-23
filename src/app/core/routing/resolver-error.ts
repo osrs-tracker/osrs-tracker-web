@@ -12,8 +12,9 @@ export function resolverErrorHandler(url: string): (err: unknown) => never {
   const router = inject(Router);
 
   return (err: unknown) => {
-    void router.navigate([isNotFound(err) ? '**' : '/error']).then(() => {
-      if (router.url !== url) loc.replaceState(url);
+    void router.navigate([isNotFound(err) ? '**' : '/error']).then(shown => {
+      // `false` when the visitor went to another page meanwhile, whose history entry this would overwrite
+      if (shown !== false && router.url !== url) loc.replaceState(url);
     });
     throw err;
   };

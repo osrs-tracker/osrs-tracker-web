@@ -109,7 +109,7 @@ const OVERALL_COLOR = 'var(--accent)';
               </div>
               <rank-lines kind="skills" [name]="cell.name" [rank]="cell.rank" />
               @if (cell.progress !== undefined) {
-                <div class="pt-1 text-muted">{{ cell.progress | number: '1.0-0' }}% to level {{ cell.level + 1 }}</div>
+                <div class="pt-1 text-muted">{{ floor(cell.progress) }}% to level {{ cell.level + 1 }}</div>
               }
               <div class="pt-1 text-muted">
                 {{ cell.charted ? '+' + (cell.gain | number) + ' XP in these days' : 'No XP gained in these days' }}
@@ -172,6 +172,7 @@ const OVERALL_COLOR = 'var(--accent)';
 export class SkillGrid extends HiscoresGrid {
   readonly SkillEnum: typeof SkillEnum = SkillEnum;
   readonly OVERALL_COLOR: string = OVERALL_COLOR;
+  protected readonly floor = Math.floor;
   readonly xpForLevel: typeof calculateXPForSkillLevel = calculateXPForSkillLevel;
   readonly xpToNextLevel: typeof calculateXPToNextLevel = calculateXPToNextLevel;
 

@@ -206,7 +206,13 @@ export class OsrsPricesRepo {
     if (!cached)
       this.averagePriceCache.set(
         key,
-        (cached = this.fetchAveragePrice(world, timeSpan, timestamp).pipe(shareReplay(1))),
+        (cached = this.fetchAveragePrice(world, timeSpan, timestamp).pipe(
+          tap(({ data }) => {
+            // An unfinished day's bucket is empty, as in `serverList`: the next subscriber asks again
+            if (!Object.keys(data).length) this.averagePriceCache.delete(key);
+          }),
+          shareReplay(1),
+        )),
       );
     return cached;
   }

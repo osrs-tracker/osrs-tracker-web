@@ -49,6 +49,17 @@ describe('resolverErrorHandler', () => {
     expect(await failWith(err)).toEqual({ routerUrl: '/error', addressBar: url, rethrown: err });
   });
 
+  it('keeps the page before in the history when the visitor went elsewhere before the error page showed', async () => {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/home');
+    const failed = failWith(new HttpErrorResponse({ status: 500 }));
+    await router.navigateByUrl('/elsewhere');
+    await failed;
+
+    TestBed.inject(Location).back();
+    expect(TestBed.inject(Location).path()).toBe('/home');
+  });
+
   it('shows the error page for a non-HTTP error', async () => {
     const err = new TypeError('boom');
     expect(await failWith(err)).toEqual({ routerUrl: '/error', addressBar: url, rethrown: err });

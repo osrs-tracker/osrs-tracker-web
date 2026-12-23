@@ -95,7 +95,6 @@ export class NavMenus {
     'class': 'flex',
     '(document:click)': 'closeOnOutsideClick($event)',
     '(document:keydown.escape)': 'closeOnEscape()',
-    '(window:scroll)': 'closeOnPhoneScroll()',
     '(focusout)': 'closeOnFocusOut($event)',
     '(pointerenter)': 'openOnHover($event)',
     '(pointerleave)': 'closeOnHoverEnd($event)',
@@ -123,7 +122,13 @@ export class NavMenu {
   private hoverTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.hoverTimer));
+    // Not a host listener: one runs change detection on every scroll event, also while no menu is open
+    const onScroll = (): void => this.closeOnPhoneScroll();
+    this.window?.addEventListener('scroll', onScroll, { passive: true });
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.hoverTimer);
+      this.window?.removeEventListener('scroll', onScroll);
+    });
   }
 
   protected toggle(event: MouseEvent): void {
@@ -174,7 +179,7 @@ export class NavMenu {
   }
 
   /** The nav scrolls away on phones (it's only sticky from `sm` up), so the sheet would leave the scrim behind */
-  protected closeOnPhoneScroll(): void {
+  private closeOnPhoneScroll(): void {
     if (this.isOpen() && this.window?.matchMedia('(width < 40rem)').matches) this.navMenus.close();
   }
 
