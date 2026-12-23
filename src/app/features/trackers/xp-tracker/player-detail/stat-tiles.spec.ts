@@ -48,7 +48,11 @@ describe('statTilesFor', () => {
   it("dates a gone player's stats instead of comparing them", () => {
     const saved = { period: '29 Sep to 6 Oct', newest: '6 Oct' };
     const [total, xp] = statTilesFor(overall, summary(124, 100), 7, true, 'Rank', saved);
-    expect(total).toMatchObject({ sub: 'Rank 12,345', subEnd: ' on 6 Oct', subTip: 'Rank 12,345 on 6 Oct' });
+    expect(total).toMatchObject({
+      sub: 'Rank 12,345 on 6 Oct',
+      subShort: 'Rank 12,345',
+      subTip: 'Rank 12,345 on 6 Oct',
+    });
     expect(xp).toMatchObject({ label: 'XP in 7 days', sub: '29 Sep to 6 Oct', tone: 'muted' });
     expect(xp.comparisonFailed).toBeUndefined();
     // fewer days than picked
@@ -81,6 +85,16 @@ describe('statTilesFor', () => {
       'Hardcore Worlds rank 12,345',
     );
     expect(failedStatTilesFor(overall, 7, 'Hardcore Worlds rank')[0].sub).toBe('Hardcore Worlds rank 12,345');
+  });
+
+  it('shortens the rank for narrow tiles only when there is something to leave out', () => {
+    const saved = { period: '29 Sep to 6 Oct', newest: '6 Oct' };
+    const short = (label: string, dates?: typeof saved): string | undefined =>
+      statTilesFor(overall, undefined, 7, false, label, dates)[0].subShort;
+    expect(short('Hardcore Worlds rank')).toBe('HCW rank 12,345');
+    expect(short('Hardcore Worlds rank', saved)).toBe('HCW rank 12,345');
+    expect(short('Rank', saved)).toBe('Rank 12,345');
+    expect(short('Rank')).toBeUndefined();
   });
 
   it('waits for the next check without a summary', () => {
