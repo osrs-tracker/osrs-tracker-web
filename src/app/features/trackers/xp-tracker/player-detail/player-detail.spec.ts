@@ -174,7 +174,7 @@ describe('PlayerDetail', () => {
       await settle();
 
       expect(page.trackingState()).toBe('started');
-      expect(page.logNotice()).toMatchObject({ label: 'Tracking started', date: trackedSince });
+      expect(page.logNotice()).toMatchObject({ label: 'Tracking started', date: new Date(2026, 9, 14) });
     });
 
     it.each([
@@ -208,7 +208,7 @@ describe('PlayerDetail', () => {
       expect(page.run()).toMatchObject({ resetAt });
       expect(page.run().entries).toHaveLength(3);
       expect(page.diffs()).toHaveLength(3);
-      expect(page.summary()).toMatchObject({ xp: 0, since: resetAt });
+      expect(page.summary()).toMatchObject({ xp: 0, since: new Date(2026, 9, 8) });
       expect(page.history.hasMore()).toBe(true);
       expect(page.hasMore()).toBe(false);
     });

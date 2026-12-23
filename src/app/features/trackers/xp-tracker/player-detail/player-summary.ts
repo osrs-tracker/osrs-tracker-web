@@ -1,10 +1,11 @@
 import { hiscoreDiff } from '@osrs-tracker/hiscores';
 import { HiscoreDiff, HiscoreEntry, SkillEnum, skillLevel } from '@osrs-tracker/models';
 import { BOSSES } from './activity-categories';
+import { trackedDay } from './tracked-day';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Dated by the older of the two checks */
+/** Dated by the day (`trackedDay`) that starts at the older of the two checks */
 export interface Gains extends HiscoreDiff {
   /** The days they cover: 1, or more across a gap in the history (the player was off the hiscores or not checked) */
   days: number;
@@ -20,7 +21,7 @@ export interface PeriodSummary {
   xp: number;
   /** XP gained in the `days` before that, `undefined` when the history doesn't cover them day for day */
   previousXp?: number;
-  /** The check the gains count from, when it isn't `days` days back: the history is shorter, or has a gap there */
+  /** The day (`trackedDay`) the gains count from, when it isn't `days` days back: the history is shorter, or has a gap there */
   since?: Date;
   levels: LevelGain[];
   bossKills: number;
@@ -31,7 +32,11 @@ export function dailyGains(current: HiscoreEntry, history: HiscoreEntry[]): Gain
   const ages = checkAges(current, history);
   let newer = current;
   return history.map((entry, i) => {
-    const gains = { ...hiscoreDiff(newer, entry), days: Math.max(1, ages[i] - (ages[i - 1] ?? -1)) };
+    const gains = {
+      ...hiscoreDiff(newer, entry),
+      date: trackedDay(entry.date, entry.scrapingOffset),
+      days: Math.max(1, ages[i] - (ages[i - 1] ?? -1)),
+    };
     newer = entry;
     return gains;
   });
@@ -81,7 +86,7 @@ export function periodSummary(current: HiscoreEntry, history: HiscoreEntry[], da
   return {
     xp: overallXp(diff),
     previousXp,
-    since: start.days === days ? undefined : baseline.date,
+    since: start.days === days ? undefined : trackedDay(baseline.date, baseline.scrapingOffset),
     levels,
     bossKills: bosses.reduce((total, boss) => total + boss.score, 0),
     mostKilled: mostKilled && { name: mostKilled.name, kills: mostKilled.score },

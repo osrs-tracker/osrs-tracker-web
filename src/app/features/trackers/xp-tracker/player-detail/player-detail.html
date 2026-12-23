@@ -161,6 +161,7 @@
               } @else {
                 <player-logs
                   [diffs]="diffs()"
+                  [offset]="scrapingOffset()"
                   [loading]="!history.loaded()"
                   [todayLoading]="history.todayLoading()"
                   [todaySince]="history.todayFailed() ? undefined : trackedAt()"

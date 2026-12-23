@@ -48,6 +48,7 @@ import { playerHistory } from './player-history';
 import { LogNotice, PlayerLogs } from './player-logs';
 import { failedStatTilesFor, statTilesFor } from './stat-tiles';
 import { dailyGains, periodStart, periodSummary, totalGains } from './player-summary';
+import { trackedDay } from './tracked-day';
 import { progressRun } from './progress-run';
 import { PlayerView } from './player-view';
 import { LucideArrowLeft } from '@lucide/angular';
@@ -207,14 +208,17 @@ export default class PlayerDetail implements OnInit {
       case 'started':
         return {
           // the one entry is the start, until the lookup returns trackedSince for another offset than the resolver's
-          date: new Date(this.playerDetail()?.trackedSince ?? this.history.entries()[0]?.date ?? Date.now()),
+          date: trackedDay(
+            new Date(this.playerDetail()?.trackedSince ?? this.history.entries()[0]?.date ?? Date.now()),
+            this.scrapingOffset(),
+          ),
           label: 'Tracking started',
           text: 'First entry saved. Each daily check adds a day here.',
           howItWorks: true,
         };
       case 'untracked':
         return {
-          date: new Date(),
+          date: trackedDay(new Date(), this.scrapingOffset()),
           label: 'Not tracked yet',
           text: `Each daily check at ${this.trackedAt()} adds a day here once they're looked up.`,
         };
