@@ -2,6 +2,21 @@
 
 Choices that look like accidents without their context: what was decided, why, and when to revisit. Newest first.
 
+## A player is gone after a second missed check (2026-12-23)
+
+- **Context:** a lookup's 404 replaced the whole player page with "No player called …", hiding up to 90 days of history.
+  Jagex answers 404 for a renamed, banned or unranked player alike, and now and then for one who is still there.
+- **Decision:** `isGone` (`xp-tracker/player-detail/player-presence.ts`) shows the "No longer on the hiscores" notice
+  only once the API's streak of 404s (`hiscoreNotFoundSince`) is over 25 hours old, so it holds a second daily check
+  with an hour to spare, or once the API paused the player. A single 404 only changes the line under the name. It's
+  decided from the stored player, not from the lookup's answer, so the server renders it and nothing moves after load.
+  Such a page asks for no live hiscores and dates its numbers. It stays a 200 with the same title and canonical while
+  there's a history; the API leaves these players out of the sitemap, and deletes them after about 90 days, which makes
+  the page a 404.
+- **Without the field:** an API that doesn't send `hiscoreNotFoundSince` still gives the notice for a paused player,
+  after 7 days.
+- **Revisit:** if Jagex's hiscores start to tell a renamed player from a banned one, or miss players for days.
+
 ## Hardcore Worlds is a band under the players-online total, not a stack (2026-11-19)
 
 - **Context:** players on Hardcore Worlds are inside `total`, `members` and `f2p` (a subset, recorded as `hardcore` from

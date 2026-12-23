@@ -45,6 +45,17 @@ describe('statTilesFor', () => {
     );
   });
 
+  it("dates a gone player's stats instead of comparing them", () => {
+    const saved = { period: '29 Sep to 6 Oct', newest: '6 Oct' };
+    const [total, xp] = statTilesFor(overall, summary(124, 100), 7, true, 'Rank', saved);
+    expect(total.sub).toBe('Rank 12,345 on 6 Oct');
+    expect(xp).toMatchObject({ label: 'XP in 7 days', sub: '29 Sep to 6 Oct', tone: 'muted' });
+    expect(xp.comparisonFailed).toBeUndefined();
+    // fewer days than picked
+    const short = summary(124, undefined, { since: new Date(2026, 8, 29) });
+    expect(statTilesFor(overall, short, 30, false, 'Rank', saved)[1].label).toBe('XP gained');
+  });
+
   it('shows the total level and no gains when the history failed', () => {
     const [total, xp, levels, kills] = failedStatTilesFor(overall, 30);
     expect(total).toMatchObject({ value: '2,277', sub: 'Rank 12,345' });

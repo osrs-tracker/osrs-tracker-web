@@ -3,6 +3,7 @@ import { Player } from '@osrs-tracker/models';
 import { accountType, capitalise } from '@app/common/format/player-labels';
 import { ICON_IMAGE, PageImage, PageMeta } from '@app/common/seo/page-meta-strategy';
 import { breadcrumbList, webPage } from '@app/common/seo/structured-data';
+import { isStored } from './player-presence';
 
 /** In UTC, like the rest of the player page */
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -55,11 +56,6 @@ function playerPageMeta(player: Player): PageMeta {
       }),
     ],
   };
-}
-
-/** The API's live preview of a player it doesn't store has no tracked offsets, active or paused */
-function isStored(player: Player): boolean {
-  return !!(player.scrapingOffsets?.length || player.pausedScrapingOffsets?.length);
 }
 
 /** `?v=` busts the caches of shared links when the card's design changes. */

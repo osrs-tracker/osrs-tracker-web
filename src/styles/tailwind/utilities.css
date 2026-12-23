@@ -55,6 +55,10 @@
   text-box: trim-both cap alphabetic;
 }
 
+@utility grid-cols-gone-notice {
+  grid-template-columns: minmax(0, 1fr) 420px;
+}
+
 @utility grid-cols-log {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
 }
