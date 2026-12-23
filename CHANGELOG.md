@@ -57,6 +57,8 @@
   in the other: the tabs now keep each other's lists up to date.
 - The site works when your browser blocks site data or its storage is full. Its buttons stopped responding then, and it
   ignored your dark theme; now your choices just last until you close the page.
+- When the server can't load the news or the recent lookups for a moment, the home page keeps showing the last ones it
+  had, for up to a day, instead of error messages.
 - Leaving a page that failed to load before its error message showed no longer breaks the Back button.
 - Price changes no longer stay blank for the rest of your visit when you open the site just after midnight UTC, before
   yesterday's prices are in.
