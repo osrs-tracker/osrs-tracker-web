@@ -70,6 +70,8 @@
 - The limit on simultaneous requests now counts per visitor. It counted everyone together, so one heavy crawler could
   have used it up for the whole site.
 - Scrolling does a little less work: the menu no longer has the page check itself on every scroll step.
+- The images that chat apps show for a shared link are now drawn one at a time, and only so many can wait their turn, so
+  pages stay fast.
 - The server stops with a clear error when it can't start listening, and its containers have fewer permissions.
 - Dependency updates: Angular 22.3 and the libraries that read HTML on the server, for their security fixes.
 - The automatic checks on a change now stop as soon as a newer version of that change arrives, and a check that hangs is

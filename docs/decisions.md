@@ -346,6 +346,11 @@ Choices that look like accidents without their context: what was decided, why, a
   `__dirname`, which fails inside the bundle; satori now inlines that wasm. Specs never render a card, so check a bump
   in the production build (render each card route). Like browsers, satori defaults to `content-box`: `el()`
   (`og/card-kit.ts`) makes every element `border-box`, as Tailwind does on the site.
+- **One at a time (2026-12-23):** all cards share a queue (`og/drawing-queue.ts`) that draws one at a time and then
+  pauses for as long as the drawing took, so pages stay fast. At most 10 are in progress per replica, loading their data
+  included; a new one past that answers a 503 with `no-store` and `Retry-After`, so neither a chat app nor a cache keeps
+  it, before anything is loaded for it. Cached cards and requests for a card in progress don't count. Drawing in a
+  worker thread was left out: it needs a bundle of its own and more memory, and the pauses are enough.
 - **Fonts:** satori lays out kerning and turns on OpenType features through HarfBuzz (`tabular-nums` for the tiles'
   values), but can't read a variable font: loading the site's `SOLIX-Variable.woff2` breaks every font. `og/fonts/`
   holds the SOLIX release's static `ttf/SOLIX-Regular.ttf` (400) and `ttf/SOLIX-SemiBold.ttf` (600) as they are, outside

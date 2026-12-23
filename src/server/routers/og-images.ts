@@ -3,6 +3,7 @@ import type { Logger } from '@osrs-tracker/logger';
 import type { Item, Player, PlayerCountPoint } from '@osrs-tracker/models';
 import express from 'express';
 import { allowCrossOriginEmbedding } from '../middleware/security';
+import { createDrawingQueue, type DrawingQueue } from '../og/drawing-queue';
 import type { CardWorld } from '../og/item-card';
 import { serverConfig } from '../server-config';
 import type { WebLogType } from '../utils/log';
@@ -21,6 +22,9 @@ export type RenderPlayersOnlineCard = (samples: PlayerCountPoint[]) => Promise<U
 
 const API_TIMEOUT_MS = 5000;
 const MAX_CACHED = 200;
+// The last of them is ready within a few seconds, before a chat app gives up on its preview
+const MAX_IN_PROGRESS = 10;
+const BUSY_RETRY_SECONDS = 10;
 const SHORT_CACHE = 'public, max-age=300';
 const LONG_CACHE = 'public, max-age=604800, immutable';
 // Stats change daily: an hour old at most, in memory and in caches that listen
@@ -85,10 +89,10 @@ const renderPlayersOnlineLazily: RenderPlayersOnlineCard = async samples =>
   (await import('../og/players-online-card')).renderPlayersOnlineCard(samples);
 
 /** `keep: false` serves the image without caching it (an item card drawn without its icon) */
-type Card = { kind: 'image'; png: Uint8Array; keep: boolean } | { kind: 'not-found' };
+type Card = { kind: 'image'; png: Uint8Array; keep: boolean } | { kind: 'not-found' } | { kind: 'busy' };
 
-/** Requests for the same key share one load and render */
-function cardCache<K>(load: (key: K) => Promise<Card>, maxAgeMs?: number) {
+/** Requests for the same key share one load and render. Answers `busy` for a new image when the queue is full. */
+function cardCache<K>(queue: DrawingQueue, load: (key: K) => Promise<Card>, maxAgeMs?: number) {
   const cache = new Map<K, { png: Uint8Array; at: number }>();
   const loading = new Map<K, Promise<Card>>();
 
@@ -108,12 +112,12 @@ function cardCache<K>(load: (key: K) => Promise<Card>, maxAgeMs?: number) {
       cache.set(key, cached); // Most recently used last
       return { kind: 'image', png: cached.png, keep: true };
     }
-    let pending = loading.get(key);
-    if (!pending) {
-      pending = loadAndKeep(key).finally(() => loading.delete(key));
-      loading.set(key, pending);
-    }
-    return pending;
+    const pending = loading.get(key);
+    if (pending) return pending;
+    const admitted = queue.admit(() => loadAndKeep(key))?.finally(() => loading.delete(key));
+    if (!admitted) return { kind: 'busy' };
+    loading.set(key, admitted);
+    return admitted;
   };
 }
 
@@ -126,7 +130,8 @@ function cardCache<K>(load: (key: K) => Promise<Card>, maxAgeMs?: number) {
  *   dates the count, as chat apps keep a preview for weeks.
  *
  * An unknown item or player, or an API failure (or fewer than two counts to draw a line through), answers a
- * short-lived 404.
+ * short-lived 404. All images share one queue, so pages stay fast; when it's full, a new one answers a 503 that isn't
+ * kept.
  */
 export function createOgImageRouter({
   logger,
@@ -149,9 +154,11 @@ export function createOgImageRouter({
 }) {
   const log = logger.child({ type: 'og-image' satisfies WebLogType });
 
+  const queue = createDrawingQueue({ maxInProgress: MAX_IN_PROGRESS });
+
   // A cache per world, as each has its own card of an item
   const itemCardOf = (world: CardWorld) =>
-    cardCache<number>(async id => {
+    cardCache<number>(queue, async id => {
       let item: Item | undefined;
       try {
         item = await getItem(id);
@@ -167,39 +174,52 @@ export function createOgImageRouter({
       } catch (error) {
         log.warn({ error, id }, 'Loading the item icon failed, drawing the card without it');
       }
-      const png = await render(item, icon, world); // A throw rejects: Express' error handler answers 500
+      const png = await queue.draw(() => render(item, icon, world)); // A throw rejects: Express' error handler answers 500
       return { kind: 'image', png, keep: !!icon };
     });
   const itemCards = { main: itemCardOf('main'), hardcore: itemCardOf('hardcore') } satisfies Record<CardWorld, unknown>;
 
-  const playerCard = cardCache<string>(async username => {
-    let player: Player | undefined;
-    try {
-      player = await getPlayer(username);
-    } catch (error) {
-      log.warn({ error, username }, 'Loading the player for their image failed');
-      return { kind: 'not-found' };
-    }
-    if (!player) return { kind: 'not-found' };
-    return { kind: 'image', png: await renderPlayer(player), keep: true };
-  }, PLAYER_CACHE_SECONDS * 1000);
+  const playerCard = cardCache<string>(
+    queue,
+    async username => {
+      let player: Player | undefined;
+      try {
+        player = await getPlayer(username);
+      } catch (error) {
+        log.warn({ error, username }, 'Loading the player for their image failed');
+        return { kind: 'not-found' };
+      }
+      if (!player) return { kind: 'not-found' };
+      return { kind: 'image', png: await queue.draw(() => renderPlayer(player)), keep: true };
+    },
+    PLAYER_CACHE_SECONDS * 1000,
+  );
 
   // One image, so one key
-  const playersOnlineCard = cardCache<'players-online'>(async () => {
-    let samples: PlayerCountPoint[];
-    try {
-      samples = await getPlayerCounts();
-    } catch (error) {
-      log.warn({ error }, 'Loading the player counts for their image failed');
-      return { kind: 'not-found' };
-    }
-    if (samples.length < 2) return { kind: 'not-found' };
-    return { kind: 'image', png: await renderPlayersOnline(samples), keep: true };
-  }, PLAYERS_ONLINE_CACHE_SECONDS * 1000);
+  const playersOnlineCard = cardCache<'players-online'>(
+    queue,
+    async () => {
+      let samples: PlayerCountPoint[];
+      try {
+        samples = await getPlayerCounts();
+      } catch (error) {
+        log.warn({ error }, 'Loading the player counts for their image failed');
+        return { kind: 'not-found' };
+      }
+      if (samples.length < 2) return { kind: 'not-found' };
+      return { kind: 'image', png: await queue.draw(() => renderPlayersOnline(samples)), keep: true };
+    },
+    PLAYERS_ONLINE_CACHE_SECONDS * 1000,
+  );
 
   function send(res: express.Response, card: Card, cacheControl: string) {
     if (card.kind === 'not-found') {
       res.status(404).set('Cache-Control', SHORT_CACHE).type('text/plain').send('Not found');
+      return;
+    }
+    if (card.kind === 'busy') {
+      res.status(503).set({ 'Cache-Control': 'no-store', 'Retry-After': String(BUSY_RETRY_SECONDS) });
+      res.type('text/plain').send('Busy');
       return;
     }
     allowCrossOriginEmbedding(res);
