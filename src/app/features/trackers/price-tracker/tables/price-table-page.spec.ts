@@ -112,8 +112,12 @@ describe('PriceTablePage', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('thead button')!.click();
     TestBed.tick();
     expect(rowNames()).toEqual(['Dragon med helm']);
+    // the server's rows don't follow the new sort yet
+    expect(fixture.nativeElement.textContent).toContain('Updating…');
+    expect(fixture.nativeElement.textContent).not.toContain('Showing 1 of');
     flushLists();
     await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).not.toContain('Updating…');
     expect(rowNames()[0]).toBe('Item 00');
   });
 
@@ -145,9 +149,12 @@ describe('PriceTablePage', () => {
     const more = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(button =>
       button.textContent?.includes('Show 25 more'),
     );
+    document.body.append(fixture.nativeElement);
+    more!.focus();
     more!.click();
     await fixture.whenStable();
     expect(rowNames()).toHaveLength(50);
+    expect(document.activeElement?.textContent?.trim()).toBe('Item 25');
   });
 
   it('hands the browser only the first 25 rows of the default view from the server', async () => {
@@ -162,6 +169,22 @@ describe('PriceTablePage', () => {
     expect(view?.rows).toHaveLength(25);
     expect(view?.total).toBe(60);
     expect(rowNames()).toHaveLength(25);
+  });
+
+  // just after 00:00 UTC, when no row passes the volume filter
+  it("doesn't transfer an empty view when the day has no volumes yet", async () => {
+    // Hardcore Worlds, as the server keeps the main lists from an earlier test
+    setUp('server', undefined, '', 'hardcore');
+    const set = vi.spyOn(TestBed.inject(TransferState), 'set');
+    const base = config.pricesBaseUrl.hardcore;
+    TestBed.tick();
+    httpTesting.expectOne(`${base}/mapping`).flush(items);
+    httpTesting.expectOne(`${base}/latest`).flush({ data: latest });
+    httpTesting.expectOne(req => req.url === `${base}/24h`).flush({ data: {}, timestamp: 0 });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('No items match these filters.');
+    expect(set).not.toHaveBeenCalledWith(expect.stringContaining('price-table'), expect.anything());
   });
 
   it("renders the URL's view on the server and transfers it", async () => {

@@ -82,7 +82,7 @@ describe('dayLogGroups', () => {
       'empty 11–11 (1)',
       'day 10',
     ]);
-    // not while it loads, or when the live hiscores failed and the first diff is the last stored day
+    // not while it loads, or when the live hiscores failed: the first diff is then a stored day
     expect(shape(dayLogGroups([diff(12), diff(11), active(10)], true, '02:00'))).toEqual(['empty 11–11 (1)', 'day 10']);
     expect(shape(dayLogGroups([diff(12), diff(11), active(10)], false, undefined))).toEqual([
       'empty 11–12 (2)',

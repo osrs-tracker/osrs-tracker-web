@@ -13,6 +13,6 @@ export const HARDCORE_FAQ: Faq[] = [
   {
     question: 'Why is a price old, or missing?',
     answer:
-      'Hardcore Worlds opened on 4 November 2026 and fewer players trade there, so many items go hours without a trade, and some haven’t traded yet. Every price shows when it last traded.',
+      'Hardcore Worlds opened on 4 November 2026 and fewer players trade there, so many items go hours without a trade, and some haven’t traded yet. An item’s page shows when each of its prices last traded.',
   },
 ];

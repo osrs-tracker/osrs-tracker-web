@@ -21,7 +21,8 @@
     --up: var(--palette-green-800);
     --down: var(--palette-red-800);
     --down-pill: color-mix(in oklch, var(--down) 16%, transparent);
-    --amber: var(--palette-amber-600);
+    /* Text, such as a retry: 4.5:1 on card and ground */
+    --amber: var(--palette-amber-650);
     /* The volume chart's sold bars: 500, as 400 is under 3:1 on white */
     --sold: var(--palette-violet-500);
     --float-shadow: oklch(0.208 0.042 265.755 / 0.12);

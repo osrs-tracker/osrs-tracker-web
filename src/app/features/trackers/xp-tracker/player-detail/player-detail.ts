@@ -4,9 +4,11 @@ import {
   Component,
   DOCUMENT,
   DestroyRef,
+  Injector,
   OnInit,
   PLATFORM_ID,
   RESPONSE_INIT,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -29,7 +31,7 @@ import { capitalise, rankLabel } from '@app/common/format/player-labels';
 import { timeAgo } from '@app/common/format/time-ago-pipe';
 import { liveTable, OsrsProxyRepo } from '@app/common/api/osrs-proxy-repo';
 import { OsrsTrackerRepo } from '@app/common/api/osrs-tracker-repo';
-import { announceChanges } from '@app/common/a11y/announcer';
+import { announceChanges, Announcer } from '@app/common/a11y/announcer';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
 import { isHumanVisitor } from '@app/core/platform/human-visitor';
 import { isNotFound, resolverErrorHandler } from '@app/core/routing/resolver-error';
@@ -92,6 +94,8 @@ export default class PlayerDetail implements OnInit {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly isHumanVisitor = isHumanVisitor();
   private readonly responseInit = inject(RESPONSE_INIT, { optional: true });
+  private readonly announcer = inject(Announcer);
+  private readonly injector = inject(Injector);
   readonly playerView = inject(PlayerView);
 
   private readonly route = inject(ActivatedRoute);
@@ -130,6 +134,9 @@ export default class PlayerDetail implements OnInit {
   /** The history before the reset is no part of this run: the older pages can't add to it */
   readonly hasMore = computed(() => this.history.hasMore() && !this.run().resetAt);
 
+  /** Set by "Load more days" until they're in */
+  private daysAdded?: { before: number; dayLog: HTMLElement };
+
   private readonly retried = signal(false);
   // only after Try again: the first load, and SSR (which never asks the hiscores), aren't a retry
   readonly retrying = computed(() => this.retried() && this.history.todayLoading());
@@ -149,24 +156,37 @@ export default class PlayerDetail implements OnInit {
     () =>
       !this.history.current() &&
       this.history.todayFailed() &&
+      !this.history.todayLoading() &&
       (this.history.loaded() || this.history.firstPageFailed()),
   );
 
+  private readonly trackFailed = signal(false);
+  /** Tracking starts with the visit, so when that fails nothing else would say so: the player looks not tracked yet */
+  readonly trackingFailed = computed(() => this.trackFailed() && this.trackingState() === 'untracked');
   readonly trackingState = computed(() => {
     const player = this.playerDetail();
     if (!player || !isTrackedFor(player, this.scrapingOffset())) return 'untracked';
     return this.history.loaded() && this.history.entries().length <= 1 ? 'started' : 'tracked';
   });
 
-  readonly diffs = computed(() => {
+  private readonly allDiffs = computed(() => {
     const current = this.history.current();
     return current ? dailyGains(current, this.run().entries) : [];
   });
+  /**
+   * Once the live hiscores failed, the newest check stands in for today: its gains since itself are no day. While Try
+   * again loads them the first diff is back, as the day log shows today loading in its place.
+   */
+  readonly diffs = computed(() =>
+    this.history.todayLoading() ? this.allDiffs() : this.allDiffs().slice(this.#skipped()),
+  );
+  readonly #skipped = computed(() => (this.history.today() || !this.history.todayFailed() ? 0 : 1));
   readonly periodDiffs = computed(() => {
     const current = this.history.current();
     const entries = this.run().entries;
     if (!current || !entries.length) return [];
-    return this.diffs().slice(0, periodStart(current, entries, this.playerView.period()).index + 1);
+    const { index } = periodStart(current, entries, this.playerView.period());
+    return this.allDiffs().slice(this.#skipped(), index + 1);
   });
   readonly chartState = computed(() => {
     if (!this.history.periodLoaded()) return 'loading';
@@ -175,6 +195,7 @@ export default class PlayerDetail implements OnInit {
 
   readonly emptyChartText = computed(() => {
     const name = capitalise(this.username);
+    if (this.trackingFailed()) return `${name} isn’t tracked at ${this.trackedAt()}, as tracking couldn’t start.`;
     return this.trackingState() === 'untracked'
       ? `${name} isn’t tracked at ${this.trackedAt()} yet. Once they’re looked up, this chart shows what they gain each day.`
       : `${name}’s stats were saved. After the next check at ${this.trackedAt()}, this chart shows what they gain each day.`;
@@ -245,6 +266,22 @@ export default class PlayerDetail implements OnInit {
     });
     inject(ModeRanks).connect({ username: this.username, player: this.playerDetail, hiscore: this.history.current });
 
+    effect(() => {
+      const added = this.daysAdded;
+      if (this.history.loadingMore() || !added) return;
+      this.daysAdded = undefined;
+      const days = untracked(this.history.entries).length - added.before;
+      // a failed load shows an alert, which is read by itself
+      if (days > 0) this.announcer.announce(`${days} more ${days === 1 ? 'day' : 'days'} loaded.`);
+      // the button goes with the last day, or when loading failed: the log keeps the focus it had
+      afterNextRender(
+        () => {
+          if (this.document.activeElement === this.document.body) added.dayLog.focus({ preventScroll: true });
+        },
+        { injector: this.injector },
+      );
+    });
+
     // Only during SSR: the page is a 404 when there's no such player
     effect(() => {
       if (this.responseInit && !this.playerDetail()) this.responseInit.status = 404;
@@ -276,7 +313,9 @@ export default class PlayerDetail implements OnInit {
     void this.router.navigate(['/trackers/xp', username]);
   }
 
-  loadMoreDays(): void {
+  loadMoreDays(dayLog: HTMLElement): void {
+    if (this.history.loadingMore()) return;
+    this.daysAdded = { before: this.history.entries().length, dayLog };
     this.history.loadMore();
     this.analyticsService.trackEvent('load_more_days');
   }
@@ -312,8 +351,9 @@ export default class PlayerDetail implements OnInit {
     this.document.head.appendChild(link);
   }
 
-  private trackPlayer(): void {
+  trackPlayer(): void {
     const offset = this.scrapingOffset();
+    this.trackFailed.set(false);
 
     this.osrsTrackerRepo
       .trackPlayer(this.username, offset)
@@ -321,9 +361,10 @@ export default class PlayerDetail implements OnInit {
         takeUntilDestroyed(this.destroyRef),
         catchError((err: unknown) => {
           // like the GET: not found shows the not-found state, the hiscores being down the error page (the handler
-          // rethrows); after any other failure the page still shows the player it resolved
+          // rethrows); after any other failure the page still shows the player it resolved, with a retry
           if (isNotFound(err)) this.playerDetail.set(null);
           else if (err instanceof HttpErrorResponse && err.status === 503) return this.#pageErrorHandler(err);
+          else this.trackFailed.set(true);
           return EMPTY;
         }),
       )
@@ -332,6 +373,7 @@ export default class PlayerDetail implements OnInit {
           if (!player) return; // the API took us for a bot and recorded nothing
           const wasTracked = isTrackedFor(this.playerDetail()!, offset);
           this.playerDetail.set(player);
+          this.trackFailed.set(!!player.refreshFailed);
           // tracking an offset stores its first entry, so load it
           if (!wasTracked && isTrackedFor(player, offset)) this.history.reloadFirstPage();
         },

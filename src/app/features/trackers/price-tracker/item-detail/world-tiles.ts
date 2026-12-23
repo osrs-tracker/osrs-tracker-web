@@ -58,7 +58,7 @@ export function worldTile(world: PriceWorld, prices: WorldPrices, now: Date): Wo
     @for (tile of tiles(); track tile.world) {
       @let current = tile.world === world;
       <a
-        class="flex flex-col gap-0.5 min-w-0 p-3 rounded-xl bg-inner border-2 hover:bg-row"
+        class="group flex flex-col gap-0.5 min-w-0 p-3 rounded-xl bg-inner border-2 hover:bg-row"
         [class]="current ? 'border-accent' : 'border-line'"
         [routerLink]="path(tile.world)"
         [attr.aria-current]="current ? 'page' : null"
@@ -74,7 +74,7 @@ export function worldTile(world: PriceWorld, prices: WorldPrices, now: Date): Wo
           <span class="min-w-0 sm:truncate">{{ tile.world === 'hardcore' ? 'Hardcore Worlds' : 'Main' }}</span>
           <span
             class="max-sm:basis-full sm:ml-auto sm:shrink-0 text-xs font-bold"
-            [class]="current ? 'text-muted' : 'text-accent'"
+            [class]="current ? 'text-muted' : 'text-accent group-hover:text-strong'"
             >{{ current ? 'This page' : 'View →' }}</span
           >
         </span>

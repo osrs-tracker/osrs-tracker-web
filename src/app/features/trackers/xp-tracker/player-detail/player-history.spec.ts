@@ -190,6 +190,38 @@ describe('playerHistory', () => {
     httpTesting.verify();
   });
 
+  // The chart draws what there is, so it must say that the rest is missing
+  it('says when a longer period failed to load, until a retry has it', async () => {
+    page(0, 0, 8).flush(entries(8, 0));
+    previousWeekStart(0).flush([]);
+    await settle();
+    expect(history.periodCutShort()).toBe(false);
+
+    period.set(90);
+    await settle();
+    page(0, 8, 83).flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(history.periodLoaded()).toBe(true);
+    expect(history.periodCutShort()).toBe(true);
+
+    history.retryLoadMore();
+    expect(history.periodCutShort()).toBe(false);
+    page(0, 8, 83).flush(entries(91, 0).slice(8));
+    await settle();
+    expect(history.periodCutShort()).toBe(false);
+    expect(history.entries()).toHaveLength(91);
+  });
+
+  it('is loading, not failed, while Try again reloads the first page', async () => {
+    page(0, 0, 8).flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(history.firstPageFailed()).toBe(true);
+
+    history.reloadFirstPage();
+    TestBed.tick();
+    expect(history.firstPageFailed()).toBe(false);
+  });
+
   // The milestones card has its own period: it loads more history, but the chart and the tiles stay on theirs
   it('loads what the milestones period needs without changing the chart’s period', async () => {
     page(0, 0, 8).flush(entries(8, 0));

@@ -1,3 +1,44 @@
+## 2026-12-23
+
+### Player pages
+
+- Your favourite players stay in your list. When the hiscores couldn't find a favourite for a moment, or the player had
+  changed their name, the site quietly took them off. Now only your recent lookups are tidied up that way, and only when
+  the player really no longer exists.
+- When the hiscores don't respond, a player's page no longer counts a day without any gains that never happened: the day
+  log and the chart start at the last day that was checked.
+- The page now says when tracking a player couldn't start, with a **Try again** button. It looked the same as a player
+  nobody had looked up yet.
+- When the older days of a longer period don't load, the chart says so and offers a retry, and **Milestones** says how
+  many days its pace is based on.
+- **Compare** shows the exact XP gained when it lists only what changed, no longer cuts off long names, and shows a
+  change in rank as a number with a plus or a minus.
+
+### Price pages
+
+- **High-alch profit** and **Margins** say "Updating…" and dim the old rows while your filter or sort loads. They kept
+  the old rows under the new filter, as if those were its results.
+- With volume on **Any**, Margins now puts the clock only on the price that's old. It showed on both, with the older
+  one's age.
+- On screens narrower than 768px, such as small tablets, both lists use the phone layout, with the other columns behind
+  each row's arrow. The full table left almost no room for the item names there.
+- The profit calculator's **Margin per item** is now **Margin before tax**, as the margin at the top of the page has the
+  tax taken off, and **Max buy price for profit** is now **Break-even buy price**, as at that price you make nothing. A
+  profit of exactly 0 is no longer green.
+
+### Easier to read and use
+
+- Amber text and icons, such as "Compare failed" and the clock on old prices, are darker in the light theme, where they
+  were hard to read.
+- With a keyboard, **Show 25 more** goes on at the first new row, **Load more days** and the retry buttons in the lists
+  of players keep your place, and Escape closes any open explanation, also one opened with the mouse.
+- Screen readers now hear what the boss, raid, clue and minigame chart shows, how many series wait behind "+5", and that
+  a chart or list is loading.
+- Long names of players and items show in full when you point at them, and cut-off lines in a player's tiles open on a
+  tap too.
+- The dates in a player's chart are written like those in the day log under it: 9 Dec instead of Dec 9.
+- Switching off every boss or raid in the chart says that everything is switched off, not that nothing was gained.
+
 ## 2026-12-09
 
 ### Behind the scenes

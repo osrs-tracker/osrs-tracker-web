@@ -106,12 +106,12 @@
         }
       </div>
 
-      <!-- Phones have no room for the headers' sort buttons beyond three columns -->
+      <!-- Below 768px there's no room for the headers' sort buttons beyond three columns -->
       <div
-        class="sm:hidden flex flex-col gap-1 min-w-0 text-sm text-muted"
+        class="md:hidden flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1 min-w-0 text-sm text-muted"
         [class]="isHighAlch() ? 'basis-full' : 'flex-1'"
       >
-        <label for="price-table-sort">Sort by</label>
+        <label class="whitespace-nowrap" for="price-table-sort">Sort by</label>
         <select
           id="price-table-sort"
           class="w-full h-10 pl-3 pr-9 rounded-xl border-border bg-card text-base font-bold text-strong cursor-pointer focus:border-accent focus:ring-accent"
@@ -132,18 +132,18 @@
       </caption>
       <thead>
         <tr class="border-b border-line text-sm text-muted">
-          <th scope="col" class="w-full py-3 pl-card pr-3 max-sm:pr-2 text-left font-normal">Item</th>
+          <th scope="col" class="w-full py-3 pl-card pr-3 max-md:pr-2 text-left font-normal">Item</th>
           @for (column of columns(); track column.key) {
             @let sorted = column.key === options().sort;
             <th
               scope="col"
-              class="py-3 px-3 max-sm:pl-2 max-sm:pr-1 text-right font-normal whitespace-nowrap"
+              class="py-3 px-3 max-md:pl-2 max-md:pr-1 text-right font-normal whitespace-nowrap"
               [class]="columnClass(column.key, $last)"
               [attr.aria-sort]="sorted ? (options().dir === 'desc' ? 'descending' : 'ascending') : 'none'"
             >
               <button
                 type="button"
-                class="inline-flex items-center gap-1 hover:text-strong"
+                class="inline-flex items-center gap-1 min-h-6 hover:text-strong"
                 [class]="sorted ? 'font-bold text-strong' : ''"
                 tooltip
                 [tooltipTemplate]="headerTip"
@@ -162,21 +162,21 @@
               <ng-template #headerTip>{{ column.tip }}</ng-template>
             </th>
           }
-          <th scope="col" class="sm:hidden py-3 pr-2.5"><span class="sr-only">Details</span></th>
+          <th scope="col" class="md:hidden py-3 pr-2.5"><span class="sr-only">Details</span></th>
         </tr>
       </thead>
 
       <!-- On a failed load, the error below replaces the body -->
       @if (failed()) {
       } @else if (view(); as view) {
-        <tbody>
+        <tbody [class.opacity-50]="updating()">
           @for (row of view.rows; track row.id) {
             @let open = expanded() === row.id;
             <tr
               class="group border-b border-row hover:bg-row has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent"
-              [class]="open ? 'max-sm:border-b-0' : ''"
+              [class]="open ? 'max-md:border-b-0' : ''"
             >
-              <th scope="row" class="relative max-w-0 py-3 pl-card pr-3 max-sm:pr-2 text-left font-normal">
+              <th scope="row" class="relative max-w-0 py-3 pl-card pr-3 max-md:pr-2 text-left font-normal">
                 <!-- The row's one link, stretched over it from its cell to the card's edge, which clips it: WebKit
                      doesn't position inside a relative <tr>. Values with a tooltip sit above it -->
                 <a
@@ -189,12 +189,12 @@
                   >
                     <img class="max-w-7.5 max-h-7.5" icon alt="" [name]="row.icon" [wiki]="true" />
                   </span>
-                  <span class="truncate text-base/5 font-bold">{{ row.name }}</span>
+                  <span class="truncate text-base/5 font-bold" [title]="row.name">{{ row.name }}</span>
                 </a>
               </th>
               @for (column of columns(); track column.key) {
                 <td
-                  class="py-3 px-3 max-sm:pl-2 max-sm:pr-1 text-right text-base/5 tabular-nums whitespace-nowrap"
+                  class="py-3 px-3 max-md:pl-2 max-md:pr-1 text-right text-base/5 tabular-nums whitespace-nowrap"
                   [class]="columnClass(column.key, $last)"
                 >
                   @switch (column.key) {
@@ -269,7 +269,7 @@
                     }
                     @default {
                       @let price = column.key === 'sell' ? row.sell : row.buy;
-                      @if (staleFor(row, view); as age) {
+                      @if (staleFor(row, view, column.key === 'sell' ? 'sell' : 'buy'); as age) {
                         <stale-price [age]="age">{{ price | number }}</stale-price>
                       } @else {
                         {{ price | number }}
@@ -278,7 +278,7 @@
                   }
                 </td>
               }
-              <td class="sm:hidden py-3 pr-2.5 text-right">
+              <td class="md:hidden py-3 pr-2.5 text-right">
                 <!-- Above the row's stretched link -->
                 <button
                   details-toggle
@@ -290,7 +290,7 @@
               </td>
             </tr>
             @if (open) {
-              <tr class="sm:hidden border-b border-row" [id]="'price-row-details-' + row.id">
+              <tr class="md:hidden border-b border-row" [id]="'price-row-details-' + row.id">
                 <td class="pb-4 pl-17 pr-4" [attr.colspan]="columns().length + 2">
                   <p class="text-sm font-bold text-strong">{{ row.name }}</p>
                   <dl class="flex flex-col gap-1.5 mt-2 text-sm">
@@ -315,11 +315,11 @@
             <tr class="border-b border-row">
               <td item-cell-skeleton [width]="width"></td>
               @for (column of columns(); track column.key) {
-                <td class="py-3 px-3 max-sm:pl-2 max-sm:pr-1" [class]="columnClass(column.key, $last)">
+                <td class="py-3 px-3 max-md:pl-2 max-md:pr-1" [class]="columnClass(column.key, $last)">
                   <span class="flex justify-end"><skeleton class="h-4 w-14" /></span>
                 </td>
               }
-              <td class="sm:hidden py-3 pr-2.5"></td>
+              <td class="md:hidden py-3 pr-2.5"></td>
             </tr>
           }
         </tbody>
@@ -334,7 +334,7 @@
         (retry)="lists.reload()"
       />
     } @else if (view(); as view) {
-      @if (view.rows.length === 0) {
+      @if (view.rows.length === 0 && !updating()) {
         <div class="flex flex-col items-center gap-1 px-card py-8 text-center">
           <p class="font-bold text-strong">{{ emptyMessage() }}</p>
           <p class="text-sm text-muted">{{ emptyHint() }}</p>
@@ -344,10 +344,14 @@
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 -mt-px px-card py-3 border-t border-line"
         >
           <span class="text-sm text-muted tabular-nums">
-            Showing {{ view.rows.length | number }} of {{ view.total | number }}
-            {{ view.total === 1 ? 'item' : 'items' }}
-            @if (query()) {
-              matching “{{ query() }}”
+            @if (updating()) {
+              Updating…
+            } @else {
+              Showing {{ view.rows.length | number }} of {{ view.total | number }}
+              {{ view.total === 1 ? 'item' : 'items' }}
+              @if (query()) {
+                matching “{{ query() }}”
+              }
             }
           </span>
           @if (view.total > view.rows.length) {

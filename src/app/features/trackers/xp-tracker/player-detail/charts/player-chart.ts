@@ -1,8 +1,9 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { ActivityEnum, HiscoreEntry, SkillEnum, skillProgress } from '@osrs-tracker/models';
 import { format } from 'date-fns';
 import { Segmented, SegmentedOption } from '@app/common/ui/controls/segmented';
 import { ChartDisplay, ChartDisplaySwitch } from '@app/common/charts/chart-display-switch';
+import { LoadError } from '@app/common/ui/loading/load-error';
 import { Skeleton } from '@app/common/ui/loading/skeleton';
 import { Icon } from '@app/common/icon/icon';
 import { formatNumberLegible, formatWhole } from '@app/common/format/number-format';
@@ -67,7 +68,7 @@ interface ChartHeading {
   selector: 'player-chart',
   template: `
     <div class="card-header">
-      <h2 class="text-xl font-bold text-strong">{{ title() }}</h2>
+      <h2 #cardTitle class="text-xl font-bold text-strong">{{ title() }}</h2>
       <!-- also while a longer period loads, so the header keeps its place -->
       @if (state() !== 'empty') {
         <div class="flex flex-wrap gap-2">
@@ -84,6 +85,7 @@ interface ChartHeading {
 
     @switch (state()) {
       @case ('loading') {
+        <span class="sr-only">Loading the chart</span>
         <div class="flex flex-col grow min-h-0 gap-4 p-card" aria-hidden="true">
           <div class="flex items-center gap-3">
             <skeleton class="size-11 rounded-xl" />
@@ -134,6 +136,16 @@ interface ChartHeading {
             </div>
             <span class="text-3xl font-bold text-strong tabular-nums">{{ h.total }}</span>
           </div>
+          @if (cutShort()) {
+            <load-error
+              inline
+              class="flex min-w-0"
+              source="player-chart-period"
+              message="Couldn't load the older days"
+              [retryFocus]="cardTitle"
+              (retry)="retry.emit()"
+            />
+          }
 
           @if (activityView(); as category) {
             <activity-chart
@@ -157,7 +169,7 @@ interface ChartHeading {
   // From lg, as tall as the Skills tab beside it (also its placeholder's height in player-detail.html); a minimum, so
   // larger text spacing grows the card instead of clipping the legend
   host: { class: 'flex flex-col min-w-0 rounded-2xl bg-card overflow-hidden lg:min-h-107.25' },
-  imports: [ActivityChart, ChartDisplaySwitch, Icon, Segmented, Skeleton, XpGainedChart, LucideClock],
+  imports: [ActivityChart, ChartDisplaySwitch, Icon, LoadError, Segmented, Skeleton, XpGainedChart, LucideClock],
 })
 export class PlayerChart {
   readonly playerView = inject(PlayerView);
@@ -175,6 +187,9 @@ export class PlayerChart {
   /** `empty` until there's a second entry to compare with */
   readonly state = input.required<'loading' | 'empty' | 'ready'>();
   readonly emptyText = input('');
+  /** The period's older days failed to load */
+  readonly cutShort = input(false);
+  readonly retry = output<void>();
   readonly minigame = input<string>();
 
   /** Kept across tabs, skills and periods */

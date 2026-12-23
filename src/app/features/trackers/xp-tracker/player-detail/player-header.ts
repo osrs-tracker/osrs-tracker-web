@@ -89,7 +89,6 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
       class="flex items-center justify-center size-12 shrink-0 rounded-full border border-line bg-card hover:bg-row"
       [class]="isFavorite() ? 'text-amber' : 'text-muted'"
       [attr.aria-label]="isFavorite() ? 'Remove from favourites' : 'Add to favourites'"
-      [attr.aria-pressed]="isFavorite()"
       [title]="isFavorite() ? 'Remove from favourites' : 'Add to favourites'"
       (click)="toggleFavorite()"
     >

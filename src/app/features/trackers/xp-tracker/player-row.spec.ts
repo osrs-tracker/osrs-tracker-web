@@ -41,11 +41,40 @@ describe('PlayerRow', () => {
     return { store: TestBed.inject(XpTrackerStore), element: fixture.nativeElement };
   }
 
-  it('removes a player that no longer exists from recent and favorite players', async () => {
+  it('removes a player that no longer exists from the recent players, but keeps a favourite', async () => {
     const { store } = await failPlayerRequest(404);
 
     expect(store.recentPlayers()).toEqual([]);
-    expect(store.favoritePlayers()).toEqual([]);
+    expect(store.favoritePlayers()).toEqual(['ToxSick']);
+  });
+
+  // stored, but not on the live hiscores: unranked, or the hiscores had a hiccup
+  it('keeps a player the live hiscores answer 404 for', async () => {
+    localStorage.setItem(StorageKey.XpTrackerRecentPlayers, '["ToxSick"]');
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: GTAG_TOKEN, useValue: null },
+      ],
+    });
+    const fixture = TestBed.createComponent(PlayerRow);
+    fixture.componentRef.setInput('username', 'ToxSick');
+    fixture.componentRef.setInput('scrapingOffset', 0);
+    TestBed.tick();
+    const httpTesting = TestBed.inject(HttpTestingController);
+    httpTesting
+      .expectOne(req => req.url === '/players/ToxSick')
+      .flush({ username: 'ToxSick', type: PlayerType.Normal, status: PlayerStatus.Default });
+    await new Promise(resolve => setTimeout(resolve));
+    httpTesting
+      .expectOne(req => req.url.includes('/index_lite.json'))
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+
+    expect(TestBed.inject(XpTrackerStore).recentPlayers()).toEqual(['ToxSick']);
+    expect(fixture.nativeElement.querySelector('load-error button')).not.toBeNull();
   });
 
   // its main-table entry is a stub left at Tutorial Island

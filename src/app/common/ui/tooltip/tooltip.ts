@@ -156,7 +156,9 @@ export class Tooltip implements OnChanges, AfterViewInit, OnDestroy {
     this.update();
   }
 
-  @HostListener('keydown.escape') onEscape() {
+  /** On the page, not the host: a tooltip opened by hovering closes too, wherever focus is (WCAG 1.4.13) */
+  @HostListener('document:keydown.escape') onEscape() {
+    if (!this.hovered && !this.focused) return;
     this.hovered = this.focused = false;
     this.update();
   }

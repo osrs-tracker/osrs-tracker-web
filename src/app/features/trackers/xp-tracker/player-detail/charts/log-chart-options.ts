@@ -8,7 +8,7 @@ export function logChartOptions<TType extends 'line' | 'bar'>(markers: TooltipMa
   const options: ChartOptions<'bar'> = {
     scales: {
       x: {
-        time: { unit: 'day', displayFormats: { day: 'MMM d' } },
+        time: { unit: 'day', displayFormats: { day: 'd MMM' } },
         // room between the day labels, so narrow charts skip some instead of crowding them
         ticks: { autoSkipPadding: 16 },
       },
@@ -25,7 +25,8 @@ export function logChartOptions<TType extends 'line' | 'bar'>(markers: TooltipMa
           title: ([item]) => {
             if (!item) return '';
             const { x, from } = item.raw as LogPoint;
-            return from === undefined ? format(x, 'MMMM do') : `${format(from, 'MMMM do')} – ${format(x, 'MMMM do')}`;
+            const day = (date: number): string => format(date, 'EEE d MMM');
+            return from === undefined ? day(x) : `${day(from)} – ${day(x)}`;
           },
           labelPointStyle: context => ({
             pointStyle: markers.get(context.dataset.borderColor as string, context.dataset.label!),

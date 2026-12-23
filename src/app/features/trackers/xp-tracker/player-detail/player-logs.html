@@ -12,6 +12,7 @@
     </p>
   </article>
 } @else if (loading()) {
+  <span class="sr-only">Loading the day log</span>
   @for (card of [0, 1]; track card) {
     <article class="rounded-2xl bg-card" aria-hidden="true">
       <div class="card-header">

@@ -61,7 +61,8 @@ const GAP = 8;
         [attr.aria-expanded]="expanded()"
         (click)="expanded.set(!expanded())"
       >
-        {{ expanded() ? 'Fewer' : '+' + hidden() }}
+        {{ expanded() ? 'Fewer' : '+' + hidden()
+        }}<span class="sr-only">{{ expanded() ? ' series' : ' more series' }}</span>
       </button>
     }
 

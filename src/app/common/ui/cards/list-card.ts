@@ -27,9 +27,8 @@ export function listCardState(resource: Resource<readonly unknown[] | undefined>
       @if (count() !== undefined && state() === 'ready') {
         <span
           class="flex items-center justify-center min-w-7 h-7 px-2 rounded-full bg-ground text-sm font-bold text-strong tabular-nums"
-          [attr.aria-label]="count() + ' in this list'"
         >
-          {{ count() }}
+          {{ count() }}<span class="sr-only"> in this list</span>
         </span>
       }
       <ng-content select="[actions]" />

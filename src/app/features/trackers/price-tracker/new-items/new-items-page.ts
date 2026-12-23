@@ -1,6 +1,9 @@
 import { DecimalPipe, formatDate, isPlatformServer } from '@angular/common';
 import {
   Component,
+  DOCUMENT,
+  ElementRef,
+  Injector,
   PLATFORM_ID,
   TransferState,
   afterNextRender,
@@ -23,6 +26,7 @@ import { Tooltip } from '@app/common/ui/tooltip/tooltip';
 import { LucideArrowLeft } from '@lucide/angular';
 import { formatTableNumber, staleAge } from '../tables/price-table';
 import { DetailsToggle } from '../tables/details-toggle';
+import { focusAddedRow } from '../tables/focus-added-row';
 import { ITEM_SKELETON_WIDTHS, ItemCellSkeleton } from '../tables/item-cell-skeleton';
 import { StaleNote, StalePrice } from '../tables/stale-price';
 import { yesterdayStart } from '../utc-day';
@@ -78,6 +82,9 @@ export default class NewItemsPage {
   protected readonly trackerPath = priceTrackerPath(this.world);
   protected readonly hardcore = this.world === 'hardcore';
   protected readonly title = this.hardcore ? 'New on the Hardcore Worlds GE' : 'New on the GE';
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly transferState = inject(TransferState);
   private readonly isServer = isPlatformServer(inject(PLATFORM_ID));
 
@@ -166,7 +173,9 @@ export default class NewItemsPage {
   }
 
   showMore(): void {
+    const added = { index: this.shownCount(), from: this.document.activeElement };
     this.shown.update(shown => shown + PAGE_SIZE);
+    afterNextRender(() => focusAddedRow(this.elementRef.nativeElement, added), { injector: this.injector });
   }
 
   toggleDetails(id: number): void {

@@ -76,7 +76,7 @@ interface ResultRow {
           <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 mt-3">
             <button
               type="button"
-              class="flex items-center gap-1.5 text-sm font-bold text-accent hover:text-accent-hover disabled:opacity-40"
+              class="flex items-center gap-1.5 min-h-6 text-sm font-bold text-accent hover:text-accent-hover disabled:opacity-40"
               [disabled]="error() || noRecentPrices()"
               (click)="useLatestPrices()"
             >
@@ -130,13 +130,13 @@ interface ResultRow {
           }
         </dl>
 
-        <!-- Neutral without the prices, so a missing price doesn't read as a profit of 0 -->
+        <!-- Neutral at 0 and without the prices, so a missing price doesn't read as a profit of 0 -->
         <div
           class="@container mt-auto flex flex-col gap-1 p-3 rounded-xl border"
           [class]="
-            missingPrices()
+            missingPrices() || profit().total === 0
               ? 'bg-inner border-line'
-              : profit().total >= 0
+              : profit().total > 0
                 ? 'bg-up/12 border-up/35'
                 : 'bg-down/12 border-down/35'
           "
@@ -149,7 +149,7 @@ interface ResultRow {
             } @else {
               <span
                 class="fit-total-digits leading-10 font-bold tabular-nums wrap-anywhere"
-                [class]="profit().total >= 0 ? 'text-up' : 'text-down'"
+                [class]="profit().total > 0 ? 'text-up' : profit().total < 0 ? 'text-down' : 'text-strong'"
                 [style.--digits]="totalDigits()"
                 >{{ totalText() }}</span
               >
@@ -240,9 +240,9 @@ export class ProfitCalculator {
           ? { label: 'Cost per cast', value: '–', tone: 'muted' }
           : { label: 'Cost per cast', value: formatWhole(-(this.alchBuyAt() + this.natureRuneAt())), tone: 'down' },
         {
-          label: 'Max buy price for profit',
+          label: 'Break-even buy price',
           value: formatWhole(this.highAlch() - this.natureRuneAt()),
-          info: 'The most you can pay for the item and still make a profit, after the nature rune.',
+          info: 'The buy price at which a cast pays back exactly what it cost, nature rune included. Pay less to profit.',
         },
         { label: 'Magic XP', value: formatWhole(HIGH_ALCH_XP * this.alchQuantity()) },
       ];
@@ -253,20 +253,20 @@ export class ProfitCalculator {
     const perItem = this.profit().perItem;
     const roi = buy ? (perItem / buy) * 100 : 0;
     if (missing) {
-      return ['Margin per item', 'GE tax per item', 'Return on investment', 'Break-even sell price'].map(label => ({
+      return ['Margin before tax', 'GE tax per item', 'Return on investment', 'Break-even sell price'].map(label => ({
         label,
         value: '–',
         tone: 'muted',
       }));
     }
     return [
-      { label: 'Margin per item', value: formatWhole(this.sellAt() - buy) },
+      { label: 'Margin before tax', value: formatWhole(this.sellAt() - buy) },
       isGeTaxExempt(id)
         ? { label: 'GE tax per item', value: 'No tax on this item', tone: 'muted' }
         : {
             label: 'GE tax per item',
             value: formatWhole(-this.taxPerItem()),
-            tone: 'down',
+            tone: this.taxPerItem() ? 'down' : 'muted',
             info: 'GE tax is 2% of the sell price, rounded down and capped at 5M per item.',
           },
       {

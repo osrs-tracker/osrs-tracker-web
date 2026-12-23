@@ -107,6 +107,8 @@
         [state]="chartState()"
         [minigame]="chartedMinigame()"
         [emptyText]="emptyChartText()"
+        [cutShort]="history.periodCutShort() && !run().resetAt"
+        (retry)="history.retryLoadMore()"
       />
 
       <div class="order-4 md:col-start-2 md:row-start-2 min-w-0 flex flex-col gap-6">
@@ -145,14 +147,23 @@
         -->
         <div class="min-w-0" [class.hidden]="comparing()">
           @defer (on immediate; hydrate on viewport) {
-            <section class="min-w-0 flex flex-col gap-6" aria-label="Day log">
-              <player-logs
-                [diffs]="diffs()"
-                [loading]="!history.loaded()"
-                [todayLoading]="history.todayLoading()"
-                [todaySince]="history.todayFailed() ? undefined : trackedAt()"
-                [notice]="logNotice()"
-              />
+            <section #dayLog class="min-w-0 flex flex-col gap-6" aria-label="Day log" tabindex="-1">
+              @if (trackingFailed()) {
+                <load-error
+                  panel
+                  source="player-track"
+                  message="Couldn't start tracking this player."
+                  (retry)="trackPlayer()"
+                />
+              } @else {
+                <player-logs
+                  [diffs]="diffs()"
+                  [loading]="!history.loaded()"
+                  [todayLoading]="history.todayLoading()"
+                  [todaySince]="history.todayFailed() ? undefined : trackedAt()"
+                  [notice]="logNotice()"
+                />
+              }
 
               @if (hasMore()) {
                 @if (history.loadMoreFailed()) {
@@ -162,11 +173,12 @@
                     (retry)="history.retryLoadMore()"
                   />
                 } @else {
+                  <!-- Busy, not disabled, while loading: disabling the focused button would drop focus to <body> -->
                   <button
                     type="button"
-                    class="button--default button--rounded self-center px-12 bg-card disabled:opacity-60"
-                    [disabled]="history.loadingMore()"
-                    (click)="loadMoreDays()"
+                    class="button--default button--rounded self-center px-12 bg-card aria-disabled:opacity-60 aria-disabled:cursor-default"
+                    [attr.aria-disabled]="history.loadingMore() || null"
+                    (click)="loadMoreDays(dayLog)"
                   >
                     {{ history.loadingMore() ? 'Loading…' : 'Load more days' }}
                   </button>

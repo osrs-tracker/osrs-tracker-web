@@ -37,6 +37,10 @@ export function statTilesFor(
 
   const levelCount = summary.levels.reduce((total, { from, to }) => total + to - from, 0);
   const levels = summary.levels.map(({ skill, from, to }) => `${skill} ${from} → ${to}`);
+  const comparison = periodComparison(summary, period);
+  const mostKilled = summary.mostKilled
+    ? `Most: ${summary.mostKilled.name} (${formatWhole(summary.mostKilled.kills)})`
+    : '';
   return [
     totalLevel,
     {
@@ -46,7 +50,7 @@ export function statTilesFor(
       // a period cut short by the history's start or a gap has nothing to compare with anyway
       ...(comparisonFailed && !summary.since && summary.previousXp === undefined
         ? { sub: '', tone: 'muted', comparisonFailed }
-        : periodComparison(summary, period)),
+        : { ...comparison, subTip: comparison.sub }),
     },
     {
       label: 'Levels gained',
@@ -58,7 +62,8 @@ export function statTilesFor(
     {
       label: 'Boss kills',
       value: formatWhole(summary.bossKills),
-      sub: summary.mostKilled ? `Most: ${summary.mostKilled.name} (${formatWhole(summary.mostKilled.kills)})` : '',
+      sub: mostKilled,
+      subTip: mostKilled,
       tone: 'muted',
     },
   ];
@@ -79,10 +84,12 @@ export function failedStatTilesFor(
 }
 
 function totalLevelTile(overall: HiscoreSkill, rankLabel: string): StatTileView {
+  const rank = overall.rank !== null ? `${rankLabel} ${formatWhole(overall.rank)}` : undefined;
   return {
     label: 'Total level',
     value: formatWhole(overall.level),
-    sub: overall.rank !== null ? `${rankLabel} ${formatWhole(overall.rank)}` : 'Unranked',
+    sub: rank ?? 'Unranked',
+    subTip: rank,
     tone: 'muted',
   };
 }

@@ -140,14 +140,14 @@ describe('itemStats', () => {
         label: 'Instant buy',
         info: 'The price of the latest instant buy.',
         value: '1,500,000',
-        sub: 'Last trade 2 min ago',
+        sub: 'Traded 2 min ago',
         tip: 'Last trade was 2 minutes ago.',
       },
       {
         label: 'Instant sell',
         info: 'The price of the latest instant sell.',
         value: '1,450,000',
-        sub: 'Last trade 2 min ago',
+        sub: 'Traded 2 min ago',
         tip: 'Last trade was 2 minutes ago.',
       },
       {

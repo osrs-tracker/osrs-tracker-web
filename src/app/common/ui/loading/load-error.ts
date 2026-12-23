@@ -18,9 +18,10 @@ import { LucideRefreshCw } from '@lucide/angular';
  * can be counted. `panel` replaces a card, `compact` a single value, `inline` a line under a value (`message`, kept
  * short).
  *
- * The default and `panel` variants go away while the view reloads, so Try again moves focus first, instead of letting
- * it fall to `<body>`: to `retryFocus`, else to the last heading before it in the card or section around it (or that
- * card itself), else to the page's `h1`.
+ * The default and `panel` variants, and `compact` inside a link (a player's row), go away while the view reloads, so Try
+ * again moves focus first, instead of letting it fall to `<body>`: to `retryFocus` (`inline` too, when given), else to
+ * that link, else to the last heading before it in the card or section around it (or that card itself), else to the
+ * page's `h1`.
  */
 @Component({
   selector: 'load-error',
@@ -96,7 +97,9 @@ export class LoadError {
     event.stopPropagation();
     this.analyticsService.trackEvent('retry', { error_source: this.source() });
     // Before the retry, so a caller that moves focus once the view loads starts from where this left it
-    if (!this.compact() && !this.inline() && this.document.activeElement === event.currentTarget) this.moveFocus();
+    const inLink = !!this.elementRef.nativeElement.closest('a');
+    const goesAway = !!this.retryFocus() || (this.compact() ? inLink : !this.inline());
+    if (goesAway && this.document.activeElement === event.currentTarget) this.moveFocus();
     this.retry.emit();
   }
 
@@ -105,6 +108,7 @@ export class LoadError {
     const container = host.closest<HTMLElement>('section, article');
     const target =
       this.retryFocus() ??
+      host.closest('a') ??
       (container ? (lastHeadingBefore(host, container) ?? container) : this.document.querySelector('h1'));
     if (!target) return;
 
