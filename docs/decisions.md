@@ -2,6 +2,20 @@
 
 Choices that look like accidents without their context: what was decided, why, and when to revisit. Newest first.
 
+## A player's days follow the daily check, not the visitor's clock (2026-12-23)
+
+- **Context:** the day log, the chart and the "since" labels showed each check in the visitor's time zone, so west of
+  UTC the day that starts at 00:00 UTC had the date before, while Compare and the page's description said another date.
+- **Decision:** `trackedDay()` (`player-detail/tracked-day.ts`) names a day after the check that starts it: the UTC
+  date, moved by the tracking offset, so the day from 23:00 UTC (offset −1, midnight in Amsterdam in winter) has the
+  next date. Plain UTC dates would put those a day early. It returns the visitor's own midnight of that date, as the
+  players online history does, so labels and the chart's axis need no time zone. "Today" is the day running now at the
+  offset, which can differ from the visitor's date for some hours.
+- **Moments stay in the visitor's time zone:** the milestones' projected dates, the players-online times and the price
+  charts. News posts are dated at midnight UTC, so they're shown in UTC.
+- **Not changed:** Compare names a check by its UTC date, which is in its URL, so at a negative offset it's one day
+  behind the day log.
+
 ## A player is gone after a second missed check (2026-12-23)
 
 - **Context:** a lookup's 404 replaced the whole player page with "No player called …", hiding up to 90 days of history.

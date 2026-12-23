@@ -21,6 +21,7 @@ import { focusFromScript } from '@app/common/a11y/focus-from-script';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
 import { AccountTile } from '../account-tile';
 import { XpTrackerStore } from '../xp-tracker-store';
+import { trackedDay } from './tracked-day';
 import { LucideExternalLink, LucideStar, LucideTriangleAlert } from '@lucide/angular';
 
 export interface SavedHistory {
@@ -100,9 +101,9 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
             @case ('tracked') {
               <!-- trackedSince is unknown for a moment on another offset than the resolver's -->
               @if (resetAt(); as resetAt) {
-                Since reset on {{ resetAt | date: 'd MMM' }}
+                Since reset on {{ dayOf(resetAt) | date: 'd MMM' }}
               } @else if (player.trackedSince; as trackedSince) {
-                History since {{ trackedSince | date: 'd MMM' }}
+                History since {{ dayOf(trackedSince) | date: 'd MMM' }}
               } @else {
                 Checked daily at {{ trackedAt() }}
               }
@@ -169,7 +170,8 @@ export class PlayerHeader {
   readonly staleText = computed(() => {
     const checkedAt = this.lastCheckedAt();
     if (!this.missed()) return `Hiscores not responding: stats from ${timeAgo(checkedAt)}`;
-    return `Not found on the hiscores right now${checkedAt ? `: stats from ${format(checkedAt, 'EEE d MMM')}` : ''}`;
+    const stats = checkedAt ? `: stats from ${format(this.dayOf(checkedAt), 'EEE d MMM')}` : '';
+    return `Not found on the hiscores right now${stats}`;
   });
 
   readonly isFavorite = computed(() => this.xpTrackerStore.isFavoritePlayer(this.playerDetail().username));
@@ -201,6 +203,11 @@ export class PlayerHeader {
   onRetry(event: Event): void {
     this.retryFocused = this.document.activeElement === event.currentTarget;
     this.retry.emit();
+  }
+
+  /** As the day log dates it */
+  dayOf(check: Date | string): Date {
+    return trackedDay(new Date(check), this.xpTrackerStore.scrapingOffset());
   }
 
   toggleFavorite(): void {

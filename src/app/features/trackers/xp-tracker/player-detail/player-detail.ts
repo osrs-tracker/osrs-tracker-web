@@ -52,6 +52,7 @@ import { isGone, isStored } from './player-presence';
 import { LogNotice, PlayerLogs } from './player-logs';
 import { failedStatTilesFor, SavedDates, statTilesFor } from './stat-tiles';
 import { dailyGains, periodStart, periodSummary, totalGains } from './player-summary';
+import { trackedDay } from './tracked-day';
 import { progressRun } from './progress-run';
 import { PlayerView } from './player-view';
 import { LucideArrowLeft } from '@lucide/angular';
@@ -173,13 +174,13 @@ export default class PlayerDetail implements OnInit {
     const checkedAt = this.history.lastCheckedAt();
     if (!this.missed())
       return `The hiscores aren’t responding, so these are ${name}’s stats from ${timeAgo(checkedAt)}.`;
-    const stats = checkedAt ? `, so these are their stats from ${format(checkedAt, 'EEE d MMM')}` : '';
+    const stats = checkedAt ? `, so these are their stats from ${format(this.dayOf(checkedAt), 'EEE d MMM')}` : '';
     return `${name} isn’t on the hiscores right now${stats}.`;
   });
 
   readonly goneText = computed(() => {
     const checkedAt = this.history.lastCheckedAt();
-    const lastFound = checkedAt ? `Last found on ${format(checkedAt, 'EEE d MMMM')}. ` : '';
+    const lastFound = checkedAt ? `Last found on ${format(this.dayOf(checkedAt), 'EEE d MMMM')}. ` : '';
     return `${lastFound}They may have changed their name, been banned or dropped out of the rankings.`;
   });
   /** The visitor's tracking time has no entries, and the hiscores have nothing to show in their place */
@@ -190,11 +191,11 @@ export default class PlayerDetail implements OnInit {
     if (!this.history.loaded()) return { text: '' };
     const last = this.history.lastCheckedAt();
     if (!last) return { text: `No history saved at ${this.trackedAt()}` };
-    const to = format(last, 'd\u00a0MMM');
+    const to = format(this.dayOf(last), 'd\u00a0MMM');
     // unknown on another tracking time than the resolver's: only a lookup that finds the player returns it
     const first = this.run().resetAt ?? this.playerDetail()?.trackedSince;
     if (!first) return { text: `History until ${to}` };
-    const from = format(first, 'd\u00a0MMM');
+    const from = format(this.dayOf(first), 'd\u00a0MMM');
     return from === to ? { text: `History from ${to}` } : { text: 'History', dates: `${from} to ${to}` };
   });
   /** Without live hiscores the newest tracked entry stands in, so this only fails when there's none either */
@@ -255,14 +256,14 @@ export default class PlayerDetail implements OnInit {
       case 'started':
         return {
           // the one entry is the start, until the lookup returns trackedSince for another offset than the resolver's
-          date: new Date(this.playerDetail()?.trackedSince ?? this.history.entries()[0]?.date ?? Date.now()),
+          date: this.dayOf(this.playerDetail()?.trackedSince ?? this.history.entries()[0]?.date ?? new Date()),
           label: 'Tracking started',
           text: 'First entry saved. Each daily check adds a day here.',
           howItWorks: true,
         };
       case 'untracked':
         return {
-          date: new Date(),
+          date: this.dayOf(new Date()),
           label: 'Not tracked yet',
           text: `Each daily check at ${this.trackedAt()} adds a day here once they're looked up.`,
         };
@@ -283,7 +284,7 @@ export default class PlayerDetail implements OnInit {
     const newest = this.history.lastCheckedAt();
     const oldest = this.periodDiffs().at(-1)?.date;
     if (!this.gone() || !newest) return undefined;
-    const to = format(newest, 'd MMM');
+    const to = format(this.dayOf(newest), 'd MMM');
     return { newest: to, period: oldest ? `${format(oldest, 'd MMM')} to ${to}` : '' };
   });
 
@@ -372,6 +373,11 @@ export default class PlayerDetail implements OnInit {
       const gains = this.skillGains();
       untracked(() => this.playerView.keepSkills(gains));
     });
+  }
+
+  /** As the day log dates it */
+  private dayOf(check: Date | string): Date {
+    return trackedDay(new Date(check), this.scrapingOffset());
   }
 
   ngOnInit(): void {

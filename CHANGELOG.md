@@ -63,6 +63,10 @@
   in the other: the tabs now keep each other's lists up to date.
 - The site works when your browser blocks site data or its storage is full. Its buttons stopped responding then, and it
   ignored your dark theme; now your choices just last until you close the page.
+- Days have the right date wherever you are. In the Americas, the news on the home page was dated a day early, and so
+  were a player's days in the day log, the chart and the lines that say since when. A player's day runs from one daily
+  check to the next, so **Today** is now the day that's still being counted, also when your own clock is already past
+  midnight or not there yet.
 - When the server can't load the news or the recent lookups for a moment, the home page keeps showing the last ones it
   had, for up to a day, instead of error messages.
 - Leaving a page that failed to load before its error message showed no longer breaks the Back button.

@@ -3,10 +3,13 @@ import { ActivityEnum, HiscoreEntry, SkillEnum } from '@osrs-tracker/models';
 import { describe, expect, it } from 'vitest';
 import { THE_FRAKING, TOXSICK } from './testing/jagex-hiscores';
 import { dailyGains, periodSummary } from './player-summary';
+import { trackedDay } from './tracked-day';
 
 const HOUR = 60 * 60 * 1000;
 /** The last daily check was an hour ago */
 const checked = (daysAgo: number): Date => new Date(Date.now() - HOUR - daysAgo * 24 * HOUR);
+
+const dayOf = ({ date }: HiscoreEntry): Date => trackedDay(date, 0);
 
 /** An entry checked `daysAgo`, with `xp` overall XP, a Sailing level and boss kill counts (`null` is unranked) */
 const entry = (xp: number, daysAgo = 0, sailing = 80, kills: Record<string, number | null> = {}): HiscoreEntry => ({
@@ -43,7 +46,7 @@ describe('periodSummary', () => {
   it('leaves out the comparison when the history is shorter than two periods', () => {
     expect(periodSummary(history[0], history.slice(0, 4), 2)?.previousXp).toBeUndefined();
     // and sums what there is since the oldest entry when it's shorter than one
-    expect(periodSummary(history[0], history.slice(0, 2), 7)).toMatchObject({ xp: 100, since: history[1].date });
+    expect(periodSummary(history[0], history.slice(0, 2), 7)).toMatchObject({ xp: 100, since: dayOf(history[1]) });
   });
 
   describe('with a gap in the history', () => {
@@ -55,7 +58,7 @@ describe('periodSummary', () => {
       expect(periodSummary(gapped[0], gapped, 2)).toMatchObject({
         xp: 400,
         previousXp: undefined,
-        since: gapped[2].date,
+        since: dayOf(gapped[2]),
       });
       expect(periodSummary(gapped[0], gapped, 7)).toMatchObject({ xp: 450, since: undefined });
       // the previous period would start in the gap
@@ -64,11 +67,11 @@ describe('periodSummary', () => {
 
     it('dates the gains across it by its first day and spans all its days', () => {
       expect(dailyGains(live(530), gapped).map(({ date, days }) => [date, days])).toEqual([
-        [gapped[0].date, 1],
-        [gapped[1].date, 1],
-        [gapped[2].date, 5],
-        [gapped[3].date, 1],
-        [gapped[4].date, 1],
+        [dayOf(gapped[0]), 1],
+        [dayOf(gapped[1]), 1],
+        [dayOf(gapped[2]), 5],
+        [dayOf(gapped[3]), 1],
+        [dayOf(gapped[4]), 1],
       ]);
     });
 
@@ -76,7 +79,7 @@ describe('periodSummary', () => {
       const stale = gapped.slice(2);
       expect(dailyGains(live(530), stale)[0].days).toBe(7);
       expect(periodSummary(live(530), stale, 7)).toMatchObject({ xp: 480, since: undefined });
-      expect(periodSummary(live(530), stale, 2)).toMatchObject({ xp: 430, since: stale[0].date });
+      expect(periodSummary(live(530), stale, 2)).toMatchObject({ xp: 430, since: dayOf(stale[0]) });
     });
   });
 

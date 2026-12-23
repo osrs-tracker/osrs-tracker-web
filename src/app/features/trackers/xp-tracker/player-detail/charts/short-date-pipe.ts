@@ -1,18 +1,18 @@
 import { Pipe, PipeTransform } from '@angular/core';
-import { format, isToday, isYesterday } from 'date-fns';
+import { format, isSameDay, subDays } from 'date-fns';
+import { trackedDay } from '../tracked-day';
 
+/** For a `trackedDay`: "Today" is the one running now at the offset, which can differ from the visitor's own date */
 @Pipe({
   name: 'shortDate',
 })
 export class ShortDatePipe implements PipeTransform {
-  transform(date: Date | string | number | null | undefined): string {
-    if (!date) return '';
+  transform(day: Date, scrapingOffset: number): string {
+    const today = trackedDay(new Date(), scrapingOffset);
+    const label = format(day, 'EEE d MMM');
 
-    const dateObj = new Date(date);
-    const day = format(dateObj, 'EEE d MMM');
-
-    if (isToday(dateObj)) return `Today · ${day}`;
-    if (isYesterday(dateObj)) return `Yesterday · ${day}`;
-    return day;
+    if (isSameDay(day, today)) return `Today · ${label}`;
+    if (isSameDay(day, subDays(today, 1))) return `Yesterday · ${label}`;
+    return label;
   }
 }

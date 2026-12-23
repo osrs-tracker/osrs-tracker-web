@@ -8,8 +8,8 @@
     <div
       class="flex justify-between gap-2 mb-2 compact:block compact:mt-1 compact:mb-0 compact:truncate text-sm/5 text-muted"
     >
-      <span class="compact:hidden">{{ osrsNewsItem().pubDate | date: 'd MMMM yyyy' }}</span>
-      <span class="sm:max-md:hidden xl:hidden">{{ osrsNewsItem().pubDate | date: 'd MMM' }} · </span>
+      <span class="compact:hidden">{{ osrsNewsItem().pubDate | date: 'd MMMM yyyy' : 'UTC' }}</span>
+      <span class="sm:max-md:hidden xl:hidden">{{ osrsNewsItem().pubDate | date: 'd MMM' : 'UTC' }} · </span>
       <span>{{ osrsNewsItem().category }}</span>
     </div>
     <h3
