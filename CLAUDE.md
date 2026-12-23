@@ -1,9 +1,9 @@
 # osrs-tracker-web
 
 Angular 22 SSR app (zoneless, signals, standalone) on a custom Express server (`src/server/`), deployed to Kubernetes at
-https://osrs-tracker.net. Sibling repos: `~/repos/osrs-tracker-api`, `~/repos/osrs-tracker-aws`,
-`~/repos/osrs-tracker-packages` (the `@osrs-tracker/*` npm packages; next to the main checkout; `../` doesn't reach them
-from a worktree).
+https://osrs-tracker.net. Sibling repos, next to the main checkout (`../` doesn't reach them from a worktree):
+`osrs-tracker-api`, `osrs-tracker-aws` and `osrs-tracker-packages` (the `@osrs-tracker/*` npm packages). That's
+`~/local-server/` on `local-server` and `~/repos/` on the user's Desktop.
 
 **Load the `osrs-tracker-web` skill before writing, reviewing, running, deploying or committing anything here.** It
 holds the Angular conventions, SSR rules, deploy and release steps. Keep detail there, not in this file.

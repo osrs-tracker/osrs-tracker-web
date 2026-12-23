@@ -21,8 +21,8 @@ so instead of guessing its rules.
 
 ## Related repos
 
-`~/repos/osrs-tracker-api`, `~/repos/osrs-tracker-aws` and `~/repos/osrs-tracker-packages` (the `@osrs-tracker/*` npm
-packages) have their own skills (`../` from the main checkout, not from a worktree).
+`osrs-tracker-api`, `osrs-tracker-aws` and `osrs-tracker-packages` (the `@osrs-tracker/*` npm packages) have their own
+skills (`../` from the main checkout, not from a worktree; `CLAUDE.md` has the folders).
 
 - `src/config/config.ts` (production only): `apiBaseUrl` is the API, called during SSR, so its `Cache-Control` matters.
   `awsBaseUrl` is the API Gateway hiscores proxy, browser only; the API and a Lambda share it, so check changes in all
