@@ -9,6 +9,8 @@ export abstract class LogChart<TType extends 'line' | 'bar'> extends BaseChart<T
   abstract readonly series: Signal<ChartSeries[]>;
 
   readonly tableCaption = input.required<string>();
+  /** Weeks instead of days, over months */
+  readonly long = input(false);
   readonly display = input<ChartDisplay>('chart');
   /** The table in the plot's place; with nothing gained, the plot's message stays */
   readonly tableShown = computed(() => this.display() === 'table' && !!this.series().length);

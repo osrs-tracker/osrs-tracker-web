@@ -59,7 +59,7 @@ export class XpGainedChart extends LogChart<'line'> {
     const names = [SkillEnum.Overall, ...xpGainedSeries(this.data()).map(({ name }) => name)];
     return names.map(name => ({ name, color: this.cssColor(name), on: picked.has(name) }));
   });
-  readonly tableColumns = computed(() => ['Day', ...this.series().map(({ name }) => `${name} (XP)`)]);
+  readonly tableColumns = computed(() => [this.long() ? 'Week' : 'Day', ...this.series().map(({ name }) => `${name} (XP)`)]);
   readonly tableRows = computed(() => logTableRows(this.series(), true));
   readonly label = computed(() => `${[...this.playerView.skills()].join(', ')} XP gained over the period, cumulative`);
 

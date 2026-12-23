@@ -2,7 +2,10 @@ import { HiscoreSkill } from '@osrs-tracker/models';
 import { format } from 'date-fns';
 import { formatNumberLegible, formatSign, formatWhole } from '@app/common/format/number-format';
 import { PeriodSummary } from './player-summary';
-import { Period } from './player-view';
+import { Period, periodName } from './player-view';
+
+export const sinceFormat = (since: Date): string =>
+  since.getFullYear() === new Date().getFullYear() ? 'd MMM' : 'd MMM yyyy';
 
 export interface StatTileView {
   label: string;
@@ -25,7 +28,7 @@ export function statTilesFor(
 ): StatTileView[] {
   const totalLevel = totalLevelTile(overall, rankLabel);
   const since = summary?.since;
-  const xpLabel = since ? `XP since ${format(since, 'd MMM')}` : `XP last ${period} days`;
+  const xpLabel = since ? `XP since ${format(since, sinceFormat(since))}` : `XP last ${periodName(period)}`;
   if (!summary) {
     return [
       totalLevel,

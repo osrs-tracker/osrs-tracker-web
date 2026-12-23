@@ -6,7 +6,12 @@ import { AnalyticsService } from '@app/common/analytics/analytics-service';
 export type TopTab = 'skills' | 'bosses' | 'raids' | 'other';
 export type ChartView = Exclude<TopTab, 'other'> | 'clues' | 'minigames';
 export type ActivityView = Exclude<ChartView, 'skills'>;
-export type Period = 7 | 30 | 60 | 90;
+export type Period = 7 | 30 | 60 | 90 | 180 | 365 | 3650;
+
+const NAMES: Partial<Record<Period, string>> = { 180: '6 months', 365: '12 months' };
+/** Longer than the daily history: read from one check per week */
+export const isLong = (period: number): boolean => period > 90;
+export const periodName = (period: Period): string => NAMES[period] ?? `${period} days`;
 
 @Service({ autoProvided: false })
 export class PlayerView {

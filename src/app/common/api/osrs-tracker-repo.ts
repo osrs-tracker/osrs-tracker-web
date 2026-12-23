@@ -64,10 +64,16 @@ export class OsrsTrackerRepo {
       .pipe(map(player => (player ? this.#parsePlayer(player) : null)));
   }
 
-  getPlayerHiscores(username: string, scrapingOffset: number, limit: number, skip: number): Observable<HiscoreEntry[]> {
+  getPlayerHiscores(
+    username: string,
+    scrapingOffset: number,
+    limit: number,
+    skip: number,
+    resolution?: 'weekly',
+  ): Observable<HiscoreEntry[]> {
     return this.httpClient // Returns `null` when no hiscores have been scraped yet.
       .get<HiscoreEntry[] | null>(`/players/${encodeURIComponent(username)}/hiscores`, {
-        params: { scrapingOffset, limit, skip },
+        params: { scrapingOffset, limit, skip, ...(resolution && { resolution }) },
       })
       .pipe(map(hiscoreEntries => (hiscoreEntries ?? []).map(entry => ({ ...entry, date: new Date(entry.date) }))));
   }

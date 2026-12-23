@@ -32,6 +32,8 @@ export interface PlayerHistory {
   readonly loaded: Signal<boolean>;
   /** The stored daily entries loaded so far, newest first */
   readonly entries: Signal<HiscoreEntry[]>;
+  /** One check per week from before `entries`, newest first; only loaded for a period over 90 days */
+  readonly weekly: Signal<HiscoreEntry[]>;
   /** `entries` and, when older, the check the period before starts from, so the stat tiles can compare the two */
   readonly comparedEntries: Signal<HiscoreEntry[]>;
   readonly hasMore: Signal<boolean>;
@@ -106,6 +108,11 @@ export function playerHistory(params: {
       osrsTrackerRepo.getPlayerHiscores(params.username, params.offset, 1, params.skip).pipe(map(page => page[0])),
   });
 
+  const weeklyResource = rxResource({
+    params: () => (isBrowser && enabled() && period() > 90 ? { username, offset: offset() } : undefined),
+    stream: ({ params }) => osrsTrackerRepo.getPlayerHiscores(params.username, params.offset, 100, 0, 'weekly'),
+  });
+
   // value() throws while a resource is in its error state, so read it through hasValue()
   const today = computed(() => (todayResource.hasValue() ? todayResource.value() : undefined));
   const loaded = computed(() => firstPage.hasValue());
@@ -122,7 +129,8 @@ export function playerHistory(params: {
   const periodSize = (days: number): number => Math.min(days + 1, PERIOD_SIZE);
   const isLoaded = (days: number): boolean =>
     loaded() && (entries().length >= periodSize(days) || !hasMore() || loadMoreFailed());
-  const periodLoaded = computed(() => isLoaded(period()));
+  const weeklyLoaded = computed(() => period() <= 90 || weeklyResource.hasValue() || !!weeklyResource.error());
+  const periodLoaded = computed(() => isLoaded(period()) && weeklyLoaded());
 
   function loadMore(size: number = MORE_SIZE): void {
     more.load({ offset: offset(), size, skip: entries().length });
@@ -146,6 +154,7 @@ export function playerHistory(params: {
     todayLoading: computed(() => !todayResource.hasValue() && (!todayResource.error() || todayResource.isLoading())),
     loaded,
     entries,
+    weekly: computed(() => (weeklyResource.hasValue() ? weeklyResource.value() : [])),
     comparedEntries: computed(() => {
       const start = previousPeriodStart.hasValue() ? previousPeriodStart.value() : undefined;
       const oldest = entries().at(-1);

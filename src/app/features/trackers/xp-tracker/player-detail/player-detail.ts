@@ -47,9 +47,9 @@ import { PlayerHeader } from './player-header';
 import { playerHistory } from './player-history';
 import { LogNotice, PlayerLogs } from './player-logs';
 import { failedStatTilesFor, statTilesFor } from './stat-tiles';
-import { dailyGains, periodStart, periodSummary, totalGains } from './player-summary';
+import { dailyGains, weeklyChecks, periodStart, periodSummary, totalGains } from './player-summary';
 import { progressRun } from './progress-run';
-import { PlayerView } from './player-view';
+import { isLong, PlayerView } from './player-view';
 import { LucideArrowLeft } from '@lucide/angular';
 
 type LogView = 'days' | 'compare';
@@ -182,7 +182,18 @@ export default class PlayerDetail implements OnInit {
     this.history.todayLoading() ? this.allDiffs() : this.allDiffs().slice(this.#skipped()),
   );
   readonly #skipped = computed(() => (this.history.today() || !this.history.todayFailed() ? 0 : 1));
+  /** The weekly checks of a long period, with the days grouped the same way */
+  private readonly longRun = computed(
+    () => progressRun([...this.history.entries(), ...this.history.weekly()], this.history.today()).entries,
+  );
   readonly periodDiffs = computed(() => {
+    if (isLong(this.playerView.period())) {
+      const current = this.history.current();
+      const checks = weeklyChecks(this.longRun());
+      if (!current || !checks.length) return [];
+      const { index } = periodStart(current, checks, this.playerView.period());
+      return dailyGains(current, checks).slice(0, index + 1);
+    }
     const current = this.history.current();
     const entries = this.run().entries;
     if (!current || !entries.length) return [];
@@ -226,7 +237,9 @@ export default class PlayerDetail implements OnInit {
   readonly summary = computed(() => {
     const current = this.history.current();
     if (!current) return undefined;
-    const compared = progressRun(this.history.comparedEntries(), this.history.today()).entries;
+    const compared = isLong(this.playerView.period())
+      ? this.longRun()
+      : progressRun(this.history.comparedEntries(), this.history.today()).entries;
     return periodSummary(current, compared, this.playerView.period());
   });
 

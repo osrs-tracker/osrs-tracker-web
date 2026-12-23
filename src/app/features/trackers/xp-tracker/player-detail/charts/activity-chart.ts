@@ -77,7 +77,7 @@ export class ActivityChart extends LogChart<'bar'> {
     return this.#allSeries().length ? 'Everything below is switched off.' : 'Nothing gained in these days.';
   });
 
-  readonly tableColumns = computed(() => ['Day', ...this.series().map(({ name }) => name)]);
+  readonly tableColumns = computed(() => [this.long() ? 'Week' : 'Day', ...this.series().map(({ name }) => name)]);
   readonly tableRows = computed(() => logTableRows(this.series()));
 
   toggle(name: string): void {

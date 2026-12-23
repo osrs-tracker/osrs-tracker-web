@@ -12,7 +12,8 @@ import { CHART_CATEGORIES } from './chart-categories';
 import { activitySeries, xpGainedSeries } from './log-chart-series';
 import { XpGainedChart } from './xp-gained-chart';
 import { Gains } from '../player-summary';
-import { ActivityView, ChartView, Period, PlayerView } from '../player-view';
+import { sinceFormat } from '../stat-tiles';
+import { ActivityView, ChartView, isLong, Period, periodName, PlayerView } from '../player-view';
 import { LucideClock } from '@lucide/angular';
 
 const TITLES: Record<ChartView, string> = {
@@ -71,10 +72,13 @@ interface ChartHeading {
       <h2 #cardTitle class="text-xl font-bold text-strong">{{ title() }}</h2>
       <!-- also while a longer period loads, so the header keeps its place -->
       @if (state() !== 'empty') {
-        <div class="flex flex-wrap gap-2">
+        <!-- on phones the periods get a row of their own, under the title and the switch -->
+        <div class="flex gap-2 max-sm:contents">
           <segmented
+            stretch
+            class="max-sm:order-last max-sm:w-full"
             label="Period"
-            [options]="periods"
+            [options]="periods()"
             [value]="playerView.period()"
             (valueChange)="playerView.setPeriod($event)"
           />
@@ -152,13 +156,15 @@ interface ChartHeading {
               [data]="diffs()"
               [category]="category"
               [minigame]="minigame()"
-              [tableCaption]="h.title + ' per day, ' + period() + ', newest first'"
+              [tableCaption]="h.title + (long() ? ' per week, ' : ' per day, ') + period() + ', newest first'"
+              [long]="long()"
               [display]="display()"
             />
           } @else {
             <xp-gained-chart
               [data]="diffs()"
-              [tableCaption]="'XP gained per day, ' + period() + ', newest first'"
+              [tableCaption]="(long() ? 'XP gained per week, ' : 'XP gained per day, ') + period() + ', newest first'"
+              [long]="long()"
               [display]="display()"
             />
           }
@@ -174,11 +180,19 @@ interface ChartHeading {
 export class PlayerChart {
   readonly playerView = inject(PlayerView);
 
-  readonly periods: SegmentedOption<Period>[] = ([7, 30, 60, 90] as const).map(days => ({
-    value: days,
-    label: `${days}D`,
-    title: `Last ${days} days`,
-  }));
+  /** The oldest check there is: a period longer than 90 days shows once there's history for it */
+  readonly trackedSince = input<Date | null>();
+  readonly periods = computed<SegmentedOption<Period>[]>(() => {
+    const age = (Date.now() - new Date(this.trackedSince() ?? Date.now()).getTime()) / 864e5;
+    return [
+      ...([7, 30, 60, 90] as const)
+        .filter(days => days !== 60 || age <= 98)
+        .map(days => ({ value: days, label: `${days}D`, title: `Last ${days} days` })),
+      ...(age > 98 ? [{ value: 180 as const, label: '6M', title: 'Last 6 months' }] : []),
+      ...(age > 187 ? [{ value: 365 as const, label: '1Y', title: 'Last 12 months' }] : []),
+      ...(age > 372 ? [{ value: 3650 as const, label: 'All', title: 'All history' }] : []),
+    ];
+  });
 
   readonly diffs = input.required<Gains[]>();
   readonly current = input<HiscoreEntry>();
@@ -195,6 +209,7 @@ export class PlayerChart {
   /** Kept across tabs, skills and periods */
   readonly display = signal<ChartDisplay>('chart');
 
+  readonly long = computed(() => isLong(this.playerView.period()));
   readonly title = computed(() => TITLES[this.playerView.chart()]);
   readonly activityView = computed(() => {
     const chart = this.playerView.chart();
@@ -203,7 +218,7 @@ export class PlayerChart {
 
   readonly period = computed(() => {
     const since = this.since();
-    return since ? `since ${format(since, 'd MMM')}` : `last ${this.playerView.period()} days`;
+    return since ? `since ${format(since, sinceFormat(since))}` : `last ${periodName(this.playerView.period())}`;
   });
 
   readonly heading = computed(() => {

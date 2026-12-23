@@ -1,3 +1,4 @@
+import { sinceFormat } from './stat-tiles';
 import { DatePipe } from '@angular/common';
 import {
   afterNextRender,
@@ -81,7 +82,7 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
               @if (resetAt(); as resetAt) {
                 Since reset on {{ resetAt | date: 'd MMM' }}
               } @else if (player.trackedSince; as trackedSince) {
-                History since {{ trackedSince | date: 'd MMM' }}
+                History since {{ trackedSince | date: sinceFormat(trackedSince) }}
               } @else {
                 Checked daily at {{ trackedAt() }}
               }
@@ -124,6 +125,7 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
   ],
 })
 export class PlayerHeader {
+  readonly sinceFormat = (date: Date): string => sinceFormat(new Date(date));
   private readonly analyticsService = inject(AnalyticsService);
   private readonly xpTrackerStore = inject(XpTrackerStore);
 

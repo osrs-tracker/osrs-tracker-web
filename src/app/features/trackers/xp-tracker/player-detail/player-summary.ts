@@ -37,6 +37,12 @@ export function dailyGains(current: HiscoreEntry, history: HiscoreEntry[]): Gain
   });
 }
 
+/** The oldest check of each week (from Monday, UTC), so days and stored weekly checks read the same */
+export function weeklyChecks(history: HiscoreEntry[]): HiscoreEntry[] {
+  const week = (entry: HiscoreEntry): number => Math.floor((entry.date.getTime() / DAY + 3) / 7);
+  return history.filter((entry, i) => i === history.length - 1 || week(history[i + 1]) !== week(entry));
+}
+
 export function periodStart(
   current: HiscoreEntry,
   history: HiscoreEntry[],
@@ -73,6 +79,9 @@ export function periodSummary(current: HiscoreEntry, history: HiscoreEntry[], da
     undefined,
   );
 
+  // a long period starts at a weekly check, up to 6 days before
+  const whole = start.days === days || (days > 90 && start.days > days && start.days < days + 7);
+
   // only periods of the same length compare
   const previous = start.days === days ? periodStart(current, history, days * 2) : undefined;
   const previousXp =
@@ -81,7 +90,7 @@ export function periodSummary(current: HiscoreEntry, history: HiscoreEntry[], da
   return {
     xp: overallXp(diff),
     previousXp,
-    since: start.days === days ? undefined : baseline.date,
+    since: whole ? undefined : baseline.date,
     levels,
     bossKills: bosses.reduce((total, boss) => total + boss.score, 0),
     mostKilled: mostKilled && { name: mostKilled.name, kills: mostKilled.score },

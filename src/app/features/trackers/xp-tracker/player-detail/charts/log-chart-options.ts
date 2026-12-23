@@ -1,4 +1,5 @@
 import { ChartOptions } from 'chart.js';
+import { format } from 'date-fns';
 import { timeBinLabel } from '@app/common/charts/time-bins';
 import { LogPoint } from './log-chart-series';
 import { MARKER_HEIGHT, MARKER_WIDTH, TooltipMarkers } from './tooltip-markers';
@@ -10,7 +11,12 @@ export function logChartOptions<TType extends 'line' | 'bar'>(markers: TooltipMa
       x: {
         time: { unit: 'day', displayFormats: { day: 'd MMM' } },
         // room between the day labels, so narrow charts skip some instead of crowding them
-        ticks: { autoSkipPadding: 16 },
+        ticks: {
+          autoSkipPadding: 16,
+          // over more than a year, a day says less than its year
+          callback: (time, _, ticks) =>
+            format(time, +ticks.at(-1)!.value - +ticks[0].value > 380 * 864e5 ? 'MMM yyyy' : 'd MMM'),
+        },
       },
       y: { beginAtZero: true },
     },
