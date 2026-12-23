@@ -21,6 +21,10 @@
 - Scrolling does a little less work: the menu no longer has the page check itself on every scroll step.
 - The server stops with a clear error when it can't start listening, and its containers have fewer permissions.
 - Dependency updates: Angular 22.3 and the libraries that read HTML on the server, for their security fixes.
+- The automatic checks on a change now stop as soon as a newer version of that change arrives, and a check that hangs is
+  stopped within minutes instead of hours. Nothing changes for visitors.
+- The check Claude Code runs before it pushes a change no longer misses some ways of writing the push command, and
+  leaves projects without a check of their own alone.
 
 ## 2026-12-09
 
