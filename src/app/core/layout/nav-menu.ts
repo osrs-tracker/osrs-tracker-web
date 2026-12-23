@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { filter, fromEvent, map } from 'rxjs';
 import { WINDOW } from '@app/core/platform/window-token';
 import { LucideChevronDown } from '@lucide/angular';
 
@@ -95,7 +95,6 @@ export class NavMenus {
     'class': 'flex',
     '(document:click)': 'closeOnOutsideClick($event)',
     '(document:keydown.escape)': 'closeOnEscape()',
-    '(window:scroll)': 'closeOnPhoneScroll()',
     '(focusout)': 'closeOnFocusOut($event)',
     '(pointerenter)': 'openOnHover($event)',
     '(pointerleave)': 'closeOnHoverEnd($event)',
@@ -124,6 +123,11 @@ export class NavMenu {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.hoverTimer));
+    // Not a host listener: one runs change detection on every scroll event, also while no menu is open
+    if (this.window)
+      fromEvent(this.window, 'scroll', { passive: true })
+        .pipe(takeUntilDestroyed())
+        .subscribe(() => this.closeOnPhoneScroll());
   }
 
   protected toggle(event: MouseEvent): void {
@@ -174,8 +178,12 @@ export class NavMenu {
   }
 
   /** The nav scrolls away on phones (it's only sticky from `sm` up), so the sheet would leave the scrim behind */
-  protected closeOnPhoneScroll(): void {
-    if (this.isOpen() && this.window?.matchMedia('(width < 40rem)').matches) this.navMenus.close();
+  private closeOnPhoneScroll(): void {
+    if (!this.isOpen() || !this.window?.matchMedia('(width < 40rem)').matches) return;
+    // Hiding the focused row would drop focus to `<body>`. Without scrolling, or the page would jump back to the nav
+    if (this.elementRef.nativeElement.contains(this.window.document.activeElement))
+      this.tab().nativeElement.focus({ preventScroll: true });
+    this.navMenus.close();
   }
 
   protected closeOnFocusOut(event: FocusEvent): void {

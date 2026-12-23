@@ -256,6 +256,8 @@ hover shows library signatures and docs instead.
 - Server specs: `// @vitest-environment node`, but not `route-label.spec.ts`, which loads the app's routes. Follow
   `src/server/app.spec.ts` and `src/server/testing/serve.ts`. `tsconfig.spec.json` leaves out Node's types, which only
   come in through imports like `express` or `@angular/ssr/node`: `shutdown.spec.ts` fails alone.
+- The `test` configuration in `angular.json` sets `conditions` without `module`: since Angular 22.3 the tests resolve
+  packages with the build's conditions, and `@opentelemetry/api`'s `module` build can't be loaded by Node.
 - App specs: `TestBed` with `provideZonelessChangeDetection()`.
 
 ## Review rules

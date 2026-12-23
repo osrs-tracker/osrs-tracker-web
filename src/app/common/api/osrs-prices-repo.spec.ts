@@ -225,9 +225,21 @@ describe('OsrsPricesRepo', () => {
     const day = new Date(86_400_000);
     repo.getAveragePrices(TimeSpan.DAY, day).subscribe();
     repo.getCachedPriceAverage(4151, TimeSpan.DAY, day).subscribe();
-    httpTesting.expectOne(`${config.pricesBaseUrl.main}/24h?timestamp=86400`).flush({ data: {}, timestamp: 86400 });
+    httpTesting
+      .expectOne(`${config.pricesBaseUrl.main}/24h?timestamp=86400`)
+      .flush({ data: { 1: {} }, timestamp: 86400 });
     repo.getAveragePrices(TimeSpan.DAY, day).subscribe();
     httpTesting.expectNone(() => true);
+  });
+
+  it('asks again in the browser for a day that came back empty', () => {
+    const day = new Date(86_400_000);
+    const request = `${config.pricesBaseUrl.main}/24h?timestamp=86400`;
+
+    repo.getAveragePrices(TimeSpan.DAY, day).subscribe();
+    httpTesting.expectOne(request).flush({ data: {}, timestamp: 86400 });
+    repo.getAveragePrices(TimeSpan.DAY, day).subscribe();
+    httpTesting.expectOne(request).flush({ data: { 1: {} }, timestamp: 86400 });
   });
 
   it('shares the mapping, a day of averages and the time series per world in the browser', () => {
@@ -242,8 +254,10 @@ describe('OsrsPricesRepo', () => {
 
     repo.getAveragePrices(TimeSpan.DAY, day).subscribe();
     repo.getAveragePrices(TimeSpan.DAY, day, 'hardcore').subscribe();
-    httpTesting.expectOne(`${config.pricesBaseUrl.main}/24h?timestamp=86400`).flush({ data: {}, timestamp: 86400 });
-    httpTesting.expectOne(`${hardcore}/24h?timestamp=86400`).flush({ data: {}, timestamp: 86400 });
+    httpTesting
+      .expectOne(`${config.pricesBaseUrl.main}/24h?timestamp=86400`)
+      .flush({ data: { 1: {} }, timestamp: 86400 });
+    httpTesting.expectOne(`${hardcore}/24h?timestamp=86400`).flush({ data: { 1: {} }, timestamp: 86400 });
 
     repo.getPriceTimeSeries(4151, '7d', 'hardcore').subscribe();
     httpTesting.expectOne(`${hardcore}/timeseries?id=4151&lookback=7d`).flush({ data: [], itemId: '4151' });

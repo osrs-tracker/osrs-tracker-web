@@ -63,6 +63,7 @@ export abstract class BaseChart<TType extends 'line' | 'bar', TData> implements 
   ngOnDestroy(): void {
     if (this.initFrame !== undefined) cancelAnimationFrame(this.initFrame);
     this.chart?.destroy();
+    this.chart = undefined; // `onResize` may still have a frame waiting, and a destroyed chart throws on a resize
   }
 
   // Workaround for chart.js not updating when the size of the canvas shrinks

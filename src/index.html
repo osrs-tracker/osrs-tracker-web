@@ -47,13 +47,22 @@
          wait in dataLayer, and after Don't allow none are pushed. The ID and storage key are config.gaMeasurementId and
          StorageKey.AnalyticsConsent -->
     <script>
+      // Reading the storage throws when the browser blocks site data (StorageService does the same)
+      function stored(key) {
+        try {
+          return localStorage.getItem(key);
+        } catch {
+          return null;
+        }
+      }
+
       window.dataLayer = window.dataLayer || [];
       function gtag() {
         dataLayer.push(arguments);
       }
       gtag('js', new Date());
 
-      const analyticsConsent = localStorage.getItem('analytics-consent');
+      const analyticsConsent = stored('analytics-consent');
       const analyticsAllowed = analyticsConsent === 'granted';
       // The server renders the consent banner in every page: hide it before the first paint from visitors who chose
       // before, until ConsentStore removes it. A style element of its own, as the build's critical CSS would drop a
@@ -81,12 +90,12 @@
         send_page_view: false,
         cookie_flags: 'SameSite=None;Secure',
         ...(location.hostname === 'localhost' ? { debug_mode: true } : {}),
-        ...(localStorage.getItem('traffic_type') ? { traffic_type: localStorage.getItem('traffic_type') } : {}),
+        ...(stored('traffic_type') ? { traffic_type: stored('traffic_type') } : {}),
       });
     </script>
 
     <script>
-      const darkModeSetting = localStorage.getItem('dark-mode');
+      const darkModeSetting = stored('dark-mode');
 
       const darkModeEnabled =
         darkModeSetting !== null ? darkModeSetting === 'true' : matchMedia('(prefers-color-scheme: dark)').matches;

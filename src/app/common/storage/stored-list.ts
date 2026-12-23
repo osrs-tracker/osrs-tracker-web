@@ -1,13 +1,18 @@
 import { StorageKey } from './storage';
 import { StorageService } from './storage-service';
 
-export function readStoredList<T>(storageService: StorageService, key: StorageKey): T[] {
+/** Entries `isEntry` rejects are dropped: stored values can be edited by hand or come from an older version. */
+export function readStoredList<T>(
+  storageService: StorageService,
+  key: StorageKey,
+  isEntry: (value: unknown) => value is T,
+): T[] {
   const storedValue = storageService.getItem(key);
   if (!storedValue) return [];
 
   try {
     const list: unknown = JSON.parse(storedValue);
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list.filter(isEntry) : [];
   } catch {
     // Corrupted or edited by hand
     return [];

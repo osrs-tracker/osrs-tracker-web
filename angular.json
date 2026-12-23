@@ -58,6 +58,7 @@
               "namedChunks": true
             },
             "test": {
+              "conditions": ["development"],
               "loader": { ".ttf": "file", ".wasm": "file", ".png": "file", ".gif": "file" }
             }
           },
