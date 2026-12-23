@@ -1,5 +1,7 @@
 import { DestroyRef, inject, Service } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { WINDOW } from '@app/core/platform/window-token';
+import { filter, fromEvent } from 'rxjs';
 import { StorageKey } from './storage';
 
 /**
@@ -25,11 +27,13 @@ export class StorageService {
 
   /** Calls back when another tab changed one of the keys, or cleared the storage */
   onOtherTabChange(keys: readonly StorageKey[], callback: () => void): void {
-    const listener = ({ key }: StorageEvent): void => {
-      if (key === null || keys.some(watched => watched === key)) callback();
-    };
-    this.window?.addEventListener('storage', listener);
-    this.destroyRef.onDestroy(() => this.window?.removeEventListener('storage', listener));
+    if (!this.window) return;
+    fromEvent<StorageEvent>(this.window, 'storage')
+      .pipe(
+        filter(({ key }) => key === null || keys.some(watched => watched === key)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(callback);
   }
 
   private attempt<T>(use: (storage: Storage) => T): T | undefined {

@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, NavigationStart, Router } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { filter, fromEvent, map } from 'rxjs';
 import { WINDOW } from '@app/core/platform/window-token';
 import { LucideChevronDown } from '@lucide/angular';
 
@@ -122,13 +122,12 @@ export class NavMenu {
   private hoverTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.hoverTimer));
     // Not a host listener: one runs change detection on every scroll event, also while no menu is open
-    const onScroll = (): void => this.closeOnPhoneScroll();
-    this.window?.addEventListener('scroll', onScroll, { passive: true });
-    inject(DestroyRef).onDestroy(() => {
-      clearTimeout(this.hoverTimer);
-      this.window?.removeEventListener('scroll', onScroll);
-    });
+    if (this.window)
+      fromEvent(this.window, 'scroll', { passive: true })
+        .pipe(takeUntilDestroyed())
+        .subscribe(() => this.closeOnPhoneScroll());
   }
 
   protected toggle(event: MouseEvent): void {
