@@ -45,8 +45,9 @@ import { Skeleton } from '../loading/skeleton';
         >
       }
       @if (sub()) {
+        <!-- relative: it clips the sr-only end, which otherwise sits past the cut-off text and widens the page -->
         <span
-          class="text-sm/4.5 truncate"
+          class="relative text-sm/4.5 truncate"
           [class]="tone() === 'up' ? 'font-bold text-up' : tone() === 'down' ? 'font-bold text-down' : 'text-muted'"
           [tooltip]="!!subTip()"
           [tooltipTemplate]="subTipTemplate"
