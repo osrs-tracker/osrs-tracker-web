@@ -17,7 +17,14 @@ const RECENT_KEYS: Record<PriceWorld, StorageKey> = {
   hardcore: StorageKey.PriceTrackerHardcoreRecentItems,
 };
 
+const LIST_KEYS = [...Object.values(RECENT_KEYS), StorageKey.PriceTrackerFavoriteItems];
+
 const sameItem = (a: RecentItem, b: RecentItem): boolean => a.id === b.id;
+
+function isItem(value: unknown): value is RecentItem {
+  const { id, name, icon } = (value ?? {}) as Partial<RecentItem>;
+  return typeof id === 'number' && typeof name === 'string' && typeof icon === 'string';
+}
 
 class PriceTrackerState {
   recentItems: Record<PriceWorld, RecentItem[]> = { main: [], hardcore: [] };
@@ -34,11 +41,16 @@ export const PriceTrackerStore = signalStore(
       loadFromStorage(): void {
         patchState(store, {
           recentItems: {
-            main: readStoredList<RecentItem>(storageService, RECENT_KEYS.main),
-            hardcore: readStoredList<RecentItem>(storageService, RECENT_KEYS.hardcore),
+            main: readStoredList(storageService, RECENT_KEYS.main, isItem),
+            hardcore: readStoredList(storageService, RECENT_KEYS.hardcore, isItem),
           },
-          favoriteItems: readStoredList<RecentItem>(storageService, StorageKey.PriceTrackerFavoriteItems),
+          favoriteItems: readStoredList(storageService, StorageKey.PriceTrackerFavoriteItems, isItem),
         });
+      },
+
+      /** Each change writes a whole list, so one from another tab is read first or it would be overwritten */
+      followOtherTabs(): void {
+        storageService.onOtherTabChange(LIST_KEYS, () => this.loadFromStorage());
       },
 
       pushRecentItem(recentItem: RecentItem, world: PriceWorld = 'main'): void {
@@ -61,6 +73,7 @@ export const PriceTrackerStore = signalStore(
   withHooks({
     onInit(store) {
       store.loadFromStorage();
+      store.followOtherTabs();
     },
   }),
 );

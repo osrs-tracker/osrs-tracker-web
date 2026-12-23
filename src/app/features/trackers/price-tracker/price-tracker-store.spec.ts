@@ -15,21 +15,34 @@ describe('PriceTrackerStore', () => {
 
   afterEach(() => localStorage.clear());
 
-  it.each(['[{"id":4151', '{"id":4151}', 'null'])('ignores corrupt stored items (%s)', stored => {
-    const store = createStore({
-      [StorageKey.PriceTrackerRecentItems]: stored,
-      [StorageKey.PriceTrackerFavoriteItems]: stored,
-    });
+  it.each(['[{"id":4151', '{"id":4151}', 'null', '[null, {"id":4151}, "x"]'])(
+    'ignores corrupt stored items (%s)',
+    stored => {
+      const store = createStore({
+        [StorageKey.PriceTrackerRecentItems]: stored,
+        [StorageKey.PriceTrackerFavoriteItems]: stored,
+      });
 
-    expect(store.recentItems().main).toEqual([]);
-    expect(store.isFavoriteItem(whip.id)).toBe(false);
+      expect(store.recentItems().main).toEqual([]);
+      expect(store.isFavoriteItem(whip.id)).toBe(false);
 
-    store.pushRecentItem(whip);
-    store.toggleFavoriteItem(whip);
+      store.pushRecentItem(whip);
+      store.toggleFavoriteItem(whip);
 
-    expect(store.recentItems().main).toEqual([whip]);
-    expect(store.isFavoriteItem(whip.id)).toBe(true);
-    expect(JSON.parse(localStorage.getItem(StorageKey.PriceTrackerFavoriteItems)!)).toEqual([whip]);
+      expect(store.recentItems().main).toEqual([whip]);
+      expect(store.isFavoriteItem(whip.id)).toBe(true);
+      expect(JSON.parse(localStorage.getItem(StorageKey.PriceTrackerFavoriteItems)!)).toEqual([whip]);
+    },
+  );
+
+  it('keeps a favourite another tab added when this tab adds one', () => {
+    const store = createStore({});
+
+    localStorage.setItem(StorageKey.PriceTrackerFavoriteItems, JSON.stringify([whip]));
+    window.dispatchEvent(new StorageEvent('storage', { key: StorageKey.PriceTrackerFavoriteItems }));
+    store.toggleFavoriteItem({ ...whip, id: 1 });
+
+    expect(store.favoriteItems().map(item => item.id)).toEqual([1, 4151]);
   });
 
   it('keeps recent items per world, and favourites in one list', () => {

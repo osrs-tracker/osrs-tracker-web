@@ -5,7 +5,10 @@ import { StorageService } from '@app/common/storage/storage-service';
 import { pushToFront, readStoredList, toggleInList, writeStoredList } from '@app/common/storage/stored-list';
 import { config } from '@config/config';
 
+const LIST_KEYS = [StorageKey.XpTrackerRecentPlayers, StorageKey.XpTrackerFavoritePlayers];
+
 const samePlayer = (a: string, b: string): boolean => a === b;
+const isPlayer = (value: unknown): value is string => typeof value === 'string';
 
 class XpTrackerState {
   scrapingOffset = 0;
@@ -19,16 +22,25 @@ export const XpTrackerStore = signalStore(
   withMethods(store => {
     const storageService = inject(StorageService);
 
+    function loadLists(): void {
+      patchState(store, {
+        recentPlayers: readStoredList(storageService, StorageKey.XpTrackerRecentPlayers, isPlayer),
+        favoritePlayers: readStoredList(storageService, StorageKey.XpTrackerFavoritePlayers, isPlayer),
+      });
+    }
+
     return {
+      /** Each change writes a whole list, so one from another tab is read first or it would be overwritten */
+      followOtherTabs(): void {
+        storageService.onOtherTabChange(LIST_KEYS, loadLists);
+      },
+
       loadFromStorage(): void {
         // Stored values can be corrupted or edited by hand, fall back to the defaults instead of breaking the page
         const scrapingOffset = Number(storageService.getItem(StorageKey.XpTrackerScrapingOffset) ?? '0');
 
-        patchState(store, {
-          scrapingOffset: Number.isInteger(scrapingOffset) ? scrapingOffset : 0,
-          recentPlayers: readStoredList<string>(storageService, StorageKey.XpTrackerRecentPlayers),
-          favoritePlayers: readStoredList<string>(storageService, StorageKey.XpTrackerFavoritePlayers),
-        });
+        patchState(store, { scrapingOffset: Number.isInteger(scrapingOffset) ? scrapingOffset : 0 });
+        loadLists();
       },
 
       setScrapingOffset(offset: number): void {
@@ -63,6 +75,7 @@ export const XpTrackerStore = signalStore(
   withHooks({
     onInit(store) {
       store.loadFromStorage();
+      store.followOtherTabs();
     },
   }),
 );

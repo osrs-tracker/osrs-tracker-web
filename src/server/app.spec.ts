@@ -119,6 +119,20 @@ describe('createApp', () => {
     expect(handle).not.toHaveBeenCalled();
   });
 
+  it('answers paths that cannot be decoded with a 400 without rendering them or logging an error', async () => {
+    for (const path of ['/trackers/xp/the%A0fraking', '/og/player/%E0.png']) {
+      expect((await get(path)).status).toBe(400);
+    }
+    expect(handle).not.toHaveBeenCalled();
+    expect(logs.lines.filter(line => line['type'] === 'uncaught')).toEqual([]);
+  });
+
+  it('does not redirect asset folders to a trailing slash, which would redirect back', async () => {
+    for (const path of ['/assets', '/assets/icons', '/.well-known']) {
+      expect((await get(path)).headers.get('location')).toBeNull();
+    }
+  });
+
   it('redirects paths with trailing slashes to the path without them, keeping the query string', async () => {
     for (const [path, location] of [
       ['/trackers/price/4151/', '/trackers/price/4151'],

@@ -14,6 +14,8 @@ export function staticFilesMiddleware(): RequestHandler {
   const root = serverConfig.browserDistFolder;
   const options: Parameters<typeof express.static>[1] = {
     cacheControl: false,
+    // Its 301 from a folder to `folder/` and `trailingSlashMiddleware`'s back would loop: folders are a 404
+    redirect: false,
     setHeaders: (res, path) => {
       const url = '/' + relative(root, path).split(sep).join('/');
 

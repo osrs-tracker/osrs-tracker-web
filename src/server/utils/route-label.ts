@@ -34,7 +34,9 @@ const PAGE_ROUTES: [RegExp, string][] = [
 /** Few values by design: every player name or hashed chunk would otherwise be its own Prometheus time series. */
 export function routeLabel(req: Request, res: Response): string {
   // Prefixed instead of passed as a base, so a path like `//foo` isn't read as a host
-  const { pathname } = new URL(`http://localhost${req.originalUrl || req.url}`);
+  const pathname = URL.parse(`http://localhost${req.originalUrl || req.url}`)?.pathname;
+  // Called when the response has finished, where nothing would catch a throw
+  if (!pathname) return '#unmatched';
   const path = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
 
   for (const [pattern, route] of PAGE_ROUTES) {
