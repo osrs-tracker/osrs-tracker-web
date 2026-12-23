@@ -45,7 +45,7 @@ import { Skeleton } from '../loading/skeleton';
         >
       }
       @if (sub()) {
-        <!-- relative: it clips the sr-only end, which otherwise sits past the cut-off text and widens the page -->
+        <!-- relative: it clips the sr-only text, which could otherwise sit past the edge and widen the page -->
         <span
           class="relative text-sm/4.5 truncate"
           [class]="tone() === 'up' ? 'font-bold text-up' : tone() === 'down' ? 'font-bold text-down' : 'text-muted'"
@@ -54,8 +54,15 @@ import { Skeleton } from '../loading/skeleton';
           [tooltipUnderline]="false"
           [attr.tabindex]="subTip() ? 0 : null"
           [attr.title]="subTip() ? null : sub()"
-          >{{ sub() }}<span class="max-lg:sr-only">{{ subEnd() }}</span></span
         >
+          @if (subShort()) {
+            <!-- the space keeps the two apart for crawlers, which read both -->
+            <span class="max-lg:sr-only">{{ sub() }}</span
+            >&ngsp;<span class="lg:hidden" aria-hidden="true">{{ subShort() }}</span>
+          } @else {
+            {{ sub() }}
+          }
+        </span>
         <ng-template #subTipTemplate
           ><span class="whitespace-pre-line">{{ subTip() }}</span></ng-template
         >
@@ -74,8 +81,8 @@ export class StatTile {
   readonly label = input('');
   readonly value = input('');
   readonly sub = input('');
-  /** The rest of `sub`, with its leading space: below `lg` a tile has no room for it, so only screen readers get it */
-  readonly subEnd = input('');
+  /** Shown instead of `sub` below `lg`, where a tile has less room; screen readers still get `sub` */
+  readonly subShort = input('');
   readonly tone = input<'muted' | 'up' | 'down'>('muted');
   /** For a value that's a gain or a loss in itself, such as a margin */
   readonly valueTone = input<'up' | 'down' | undefined>();

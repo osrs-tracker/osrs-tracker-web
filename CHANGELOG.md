@@ -6,6 +6,8 @@
   had; now it says when they were last found, offers a search for their new name, and shows their stats, chart and day
   log up to that day. We can't tell a new name from a ban, so the page mentions both.
 - When the hiscores miss a player just once, their page stays as it is, with a line under the name and a **Try again**.
+- On phones and small tablets, the page of a Hardcore Worlds player shows their rank as "HCW rank 2,333". The full label
+  left no room for the number.
 - Player pages fit the screen again on phones and small tablets. A change earlier today made some of them slide
   sideways.
 - Your favourite players stay in your list. When the hiscores couldn't find a favourite for a moment, or the player had
