@@ -1,9 +1,22 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DOCUMENT,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { Player, PlayerStatus, PlayerType } from '@osrs-tracker/models';
 import { Icon } from '@app/common/icon/icon';
 import { CapitalizePipe } from '@app/common/format/capitalize-pipe';
 import { TimeAgoPipe } from '@app/common/format/time-ago-pipe';
+import { focusFromScript } from '@app/common/a11y/focus-from-script';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
 import { AccountTile } from '../account-tile';
 import { XpTrackerStore } from '../xp-tracker-store';
@@ -30,7 +43,7 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
           [href]="hiscoreUrl()"
         >
           <!-- a one-word name too wide for a narrow phone breaks inside the word, keeping the icon beside it -->
-          <h1 class="min-w-0 wrap-anywhere text-2xl sm:text-4xl leading-none font-bold">
+          <h1 #name class="min-w-0 wrap-anywhere text-2xl sm:text-4xl leading-none font-bold">
             {{ player.username | capitalizeWords }}
           </h1>
           <svg lucideExternalLink class="size-4.5 shrink-0 text-muted" />
@@ -43,20 +56,23 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
       </div>
       <!-- When the hiscores don't respond the line says so, in place: a notice above would push the page down -->
       @if (stale()) {
-        <p class="flex flex-wrap items-center gap-x-1.5 text-base text-muted">
-          <svg lucideTriangleAlert class="size-4.5 shrink-0 stroke-amber" />
-          <span class="text-strong">Hiscores not responding: stats from {{ lastCheckedAt() | timeAgo }}</span>
-          ·
-          <!-- aria-disabled, not disabled: a disabled button drops focus to <body> -->
-          <button
-            type="button"
-            class="link font-bold aria-disabled:text-muted aria-disabled:cursor-wait"
-            [attr.aria-disabled]="retrying() || null"
-            (click)="retry.emit()"
-          >
-            {{ retrying() ? 'Checking…' : 'Try again' }}
-          </button>
-        </p>
+        <!-- One run of text beside the icon, so on phones it wraps between words instead of between the parts -->
+        <div class="flex items-start gap-1.5 text-base text-muted">
+          <span class="flex items-center h-lh shrink-0"><svg lucideTriangleAlert class="size-4.5 stroke-amber" /></span>
+          <p class="min-w-0">
+            <span class="text-strong">Hiscores not responding: stats from {{ lastCheckedAt() | timeAgo }}</span>
+            ·
+            <!-- aria-disabled, not disabled: a disabled button drops focus to <body> -->
+            <button
+              type="button"
+              class="link font-bold aria-disabled:text-muted aria-disabled:cursor-wait"
+              [attr.aria-disabled]="retrying() || null"
+              (click)="onRetry($event)"
+            >
+              {{ retrying() ? 'Checking…' : 'Try again' }}
+            </button>
+          </p>
+        </div>
       } @else {
         <p class="text-base text-muted">
           @switch (trackingState()) {
@@ -89,7 +105,6 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
       class="flex items-center justify-center size-12 shrink-0 rounded-full border border-line bg-card hover:bg-row"
       [class]="isFavorite() ? 'text-amber' : 'text-muted'"
       [attr.aria-label]="isFavorite() ? 'Remove from favourites' : 'Add to favourites'"
-      [attr.aria-pressed]="isFavorite()"
       [title]="isFavorite() ? 'Remove from favourites' : 'Add to favourites'"
       (click)="toggleFavorite()"
     >
@@ -112,6 +127,9 @@ export class PlayerHeader {
   private readonly analyticsService = inject(AnalyticsService);
   private readonly xpTrackerStore = inject(XpTrackerStore);
 
+  private readonly document = inject(DOCUMENT);
+  private readonly name = viewChild.required<ElementRef<HTMLElement>>('name');
+
   readonly playerDetail = input.required<Player>();
   readonly trackingState = input.required<TrackingState>();
   readonly trackedAt = input.required<string>();
@@ -128,6 +146,30 @@ export class PlayerHeader {
     const player = this.playerDetail();
     return `https://secure.runescape.com/m=hiscore_oldschool${this.hiscoreType(player)}/hiscorepersonal?user1=${encodeURIComponent(player.username)}`;
   });
+
+  /** Set by Try again when it had focus: the button goes once the hiscores respond */
+  private retryFocused = false;
+
+  constructor() {
+    const injector = inject(Injector);
+    effect(() => {
+      if (this.stale() || !this.retryFocused) return;
+      this.retryFocused = false;
+      afterNextRender(
+        () => {
+          if (this.document.activeElement === this.document.body) {
+            focusFromScript(this.name().nativeElement, { preventScroll: true });
+          }
+        },
+        { injector },
+      );
+    });
+  }
+
+  onRetry(event: Event): void {
+    this.retryFocused = this.document.activeElement === event.currentTarget;
+    this.retry.emit();
+  }
 
   toggleFavorite(): void {
     this.xpTrackerStore.toggleFavoritePlayer(this.playerDetail().username);

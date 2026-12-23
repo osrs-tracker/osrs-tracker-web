@@ -115,6 +115,7 @@ export default class News {
   });
   readonly loadingOlder = this.older.loading;
   readonly olderFailed = computed(() => !!this.older.failed());
+  readonly olderError = this.older.error;
   private readonly olderPosts = computed(() => this.older.pages().flatMap(page => page.posts));
 
   private readonly posts = computed(() =>

@@ -10,7 +10,15 @@ import { LoadError } from './load-error';
   template: `
     <h1>Page</h1>
     <input #search aria-label="Search" />
-    @if (inCard()) {
+    <article>
+      <h2>Tiles</h2>
+      @if (inlineFailed()) {
+        <load-error inline source="spec" />
+      }
+    </article>
+    @if (inLink()) {
+      <a href="/player"><load-error compact source="spec" (retry)="retries = retries + 1" /></a>
+    } @else if (inCard()) {
       <section>
         <h2>Card</h2>
         <load-error
@@ -28,6 +36,8 @@ import { LoadError } from './load-error';
 })
 class Host {
   readonly inCard = signal(true);
+  readonly inlineFailed = signal(false);
+  readonly inLink = signal(false);
   readonly toSearch = signal(false);
   readonly error = signal<unknown>(undefined);
   retries = 0;
@@ -86,6 +96,26 @@ describe('LoadError', () => {
     pressTryAgain(element, false);
 
     expect(document.activeElement).toBe(search);
+  });
+
+  // it sits in a player's row, and goes while the row reloads
+  it('moves focus to the link around the compact variant', async () => {
+    const { host, element } = await render(host => host.inLink.set(true));
+    pressTryAgain(element);
+
+    expect(document.activeElement).toBe(element.querySelector('a'));
+    expect(host.retries).toBe(1);
+  });
+
+  it('keeps focus on an inline retry until it succeeds, then moves it to the heading', async () => {
+    const { host, element } = await render(host => host.inlineFailed.set(true));
+    pressTryAgain(element);
+    expect(document.activeElement).toBe(element.querySelector('load-error button'));
+
+    host.inlineFailed.set(false);
+    TestBed.tick();
+    await Promise.resolve();
+    expect(document.activeElement?.textContent).toBe('Tiles');
   });
 
   it('tells a server error from a network one', async () => {

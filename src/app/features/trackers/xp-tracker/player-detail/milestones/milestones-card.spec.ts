@@ -96,6 +96,8 @@ describe('MilestonesCard', () => {
     await fixture.whenStable();
 
     expect(rows()).toBe(6);
+    // the history has a week of the 30 days
+    expect(element().textContent).toContain('At Zezima’s pace over the last 7 days');
     expect(button('Show all').getAttribute('aria-expanded')).toBe('false');
   });
 });

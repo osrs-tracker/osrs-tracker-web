@@ -45,7 +45,7 @@
     </div>
   } @else if (empty()) {
     <div class="flex flex-col items-center gap-1 py-4 text-center">
-      <p class="text-base font-bold text-strong">No XP gained in the last {{ period() }} days</p>
+      <p class="text-base font-bold text-strong">No XP gained in the last {{ pacedDays() }}</p>
       <p class="max-w-70 text-sm text-muted">{{ emptyHint() }}</p>
     </div>
   } @else {

@@ -1,5 +1,56 @@
 ## 2026-12-23
 
+### Player pages
+
+- Your favourite players stay in your list. When the hiscores couldn't find a favourite for a moment, or the player had
+  changed their name, the site quietly took them off. Now only your recent lookups are tidied up that way, and only when
+  the player really no longer exists.
+- When the hiscores don't respond, a player's page no longer counts a day without any gains that never happened: the day
+  log and the chart start at the last day that was checked.
+- The page now says when tracking a player couldn't start, with a **Try again** button. It looked the same as a player
+  nobody had looked up yet.
+- When the older days of a longer period don't load, the chart says so and offers a retry, and **Milestones** says how
+  many days its pace is based on.
+- On phones, the line that says the hiscores don't respond wraps like normal text, instead of leaving its icon on a line
+  of its own.
+- **Compare** shows the exact XP gained when it lists only what changed, no longer cuts off long names, and shows a
+  change in rank as a number with a plus or a minus.
+
+### Price pages
+
+- **High-alch profit** and **Margins** say "Updating…" and dim the old rows while your filter or sort loads. They kept
+  the old rows under the new filter, as if those were its results.
+- With volume on **Any**, the clock on old prices also shows on phones, beside the margin or profit: you had to open the
+  row to see that its prices were hours old. In an opened row and on wider screens, Margins puts it only on the price
+  that's old. It showed on both, with the older one's age.
+- Just after 00:00 UTC, when the day has no trade volumes yet, both lists open as loading while your browser asks for
+  them again. They opened with "No items match these filters".
+- On screens narrower than 768px, such as small tablets, both lists use the phone layout, with the other columns behind
+  each row's arrow. The full table left almost no room for the item names there. On phones the rows are a little
+  smaller, so far more of each name fits beside the margin and the per-limit profit: on a small phone the names had no
+  room at all. The filter boxes no longer cut off their own text there.
+- The profit calculator's **Margin per item** is now **Margin before tax**, as the margin at the top of the page has the
+  tax taken off, and **Max buy price for profit** is now **Break-even buy price**, as at that price you make nothing. A
+  profit of exactly 0 is no longer green.
+
+### Easier to read and use
+
+- News titles and the link to an item's other world are darker when you point at them in the light theme, where they
+  were just too light.
+- When the site's server is the problem, the player history, older news posts and the players-online count say so,
+  instead of asking you to check your connection.
+- Amber text and icons, such as "Compare failed" and the clock on old prices, are darker in the light theme, where they
+  were hard to read.
+- With a keyboard, **Show 25 more** goes on at the first new row, **Load more days** and the retry buttons keep your
+  place, and Escape closes any open explanation, also one opened with the mouse.
+- Screen readers now hear what the boss, raid, clue and minigame chart shows, how many series wait behind "+5", and that
+  a chart or list is loading.
+- Long names of players and items show in full when you point at them, and cut-off lines in a player's tiles open on a
+  tap too.
+- The dates in a player's chart are written like those in the day log under it: 9 Dec instead of Dec 9. The dates of
+  Home's news put the day first too.
+- Switching off every boss or raid in the chart says that everything is switched off, not that nothing was gained.
+
 ### Fixes
 
 - With OSRS Tracker open in two tabs, a favourite or recent lookup added in one tab is no longer lost when you add one

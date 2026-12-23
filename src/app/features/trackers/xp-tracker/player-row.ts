@@ -35,9 +35,11 @@ interface PlayerRowData {
     }
 
     <span class="flex flex-1 flex-col gap-1 min-w-0">
-      <span class="truncate text-lg/5 max-sm:text-base/5 font-bold text-strong">{{
-        _username() | capitalizeWords
-      }}</span>
+      <span
+        class="truncate text-lg/5 max-sm:text-base/5 font-bold text-strong"
+        [title]="_username() | capitalizeWords"
+        >{{ _username() | capitalizeWords }}</span
+      >
       @if (loading()) {
         <skeleton class="max-sm:hidden h-3 w-24 my-0.5" />
       } @else if (overallDiffResource.error()) {
@@ -58,7 +60,9 @@ interface PlayerRowData {
         (retry)="overallDiffResource.reload()"
       />
     } @else if (reset()) {
-      <span class="shrink-0 text-sm text-muted" [title]="resetTitle()">Progress reset</span>
+      <span class="shrink-0 text-sm text-muted" [title]="resetTitle()"
+        >Progress reset<span class="sr-only">, gains count again from the next check</span></span
+      >
     } @else if (overallDiff() === null) {
       <span class="shrink-0 text-sm text-muted" title="This player hasn't been tracked at this offset yet.">
         Not tracked yet<span class="sr-only"> at this offset</span>
@@ -134,12 +138,12 @@ export class PlayerRow implements OnInit {
     return this.osrsTrackerRepo
       .getPlayerInfo(username, offset, { includeLatestHiscoreEntry: true, preview: false })
       .pipe(
-        switchMap(player => this.fetchFromPlayer(player, offset)),
         catchError(err => {
-          // Only a player that no longer exists is removed, never one that failed to load for another reason
+          // Only the API knows a player no longer exists, so before the live hiscores: a 404 there also means unranked
           if (err instanceof HttpErrorResponse && err.status === 404) this.removeMissingPlayer(username);
           return throwError(() => err);
         }),
+        switchMap(player => this.fetchFromPlayer(player, offset)),
       );
   }
 
@@ -160,15 +164,11 @@ export class PlayerRow implements OnInit {
     };
   }
 
+  /** Never from the favourites: the visitor chose those, and a renamed player would be gone without a word */
   private removeMissingPlayer(username: string): void {
     if (this.xpTrackerStore.recentPlayers().includes(username)) {
       this.xpTrackerStore.removeRecentPlayer(username);
+      this.analyticsService.trackEvent('remove_missing_player', { username });
     }
-
-    if (this.xpTrackerStore.favoritePlayers().includes(username)) {
-      this.xpTrackerStore.toggleFavoritePlayer(username);
-    }
-
-    this.analyticsService.trackEvent('remove_missing_player', { username });
   }
 }

@@ -17,7 +17,7 @@ import { Skeleton } from '../loading/skeleton';
       </div>
     } @else {
       <span class="flex items-center h-5 text-sm text-muted">
-        <span class="truncate">{{ label() }}</span>
+        <span class="truncate" [title]="label()">{{ label() }}</span>
         @if (info()) {
           <info-tooltip [label]="'About ' + label()"
             ><ng-template>{{ info() }}</ng-template></info-tooltip

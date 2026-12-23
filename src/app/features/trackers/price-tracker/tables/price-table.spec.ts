@@ -66,8 +66,10 @@ describe('price tables', () => {
     const rows = buildRows('margins', 'instant-buy', mapping, latest, day);
     expect(rows.find(row => row.id === 1149)).toMatchObject({ buy: 58512, sell: 58532, tax: 1170, key: -1150 });
     expect(rows.find(row => row.id === 13190)).toMatchObject({ tax: 0, key: 160_000, perLimit: 16_000_000 });
-    // Margins lists items without an alch value; the older side's time counts
-    expect(rows.find(row => row.id === 1127)?.tradedAt).toBe((t - 3 * 3600) * 1000);
+    // Margins lists items without an alch value; the older side's time counts, and each side keeps its own
+    const body = rows.find(row => row.id === 1127);
+    expect(body?.tradedAt).toBe((t - 3 * 3600) * 1000);
+    expect(body?.sides).toEqual({ buy: latest[1127].lowTime! * 1000, sell: latest[1127].highTime! * 1000 });
   });
 
   it('fails without a nature rune price', () => {

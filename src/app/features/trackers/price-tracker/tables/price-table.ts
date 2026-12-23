@@ -41,6 +41,8 @@ export interface TableRow {
    * picked on High alch, the older side on Margins.
    */
   tradedAt: number;
+  /** Margins only: when each side last traded, in ms */
+  sides?: { buy: number; sell: number };
   natureRune?: number;
 }
 
@@ -106,6 +108,7 @@ export function buildRows(
         key,
         perLimit: perLimit(key, limit),
         tradedAt: Math.min(highTime, lowTime) * 1000,
+        sides: { buy: lowTime * 1000, sell: highTime * 1000 },
       },
     ];
   });

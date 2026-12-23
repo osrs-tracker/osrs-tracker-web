@@ -10,9 +10,11 @@ import { AccountTile } from './account-tile';
   template: `
     <!-- The list is an <ol>, which gives screen readers the rank: the tile's label names only the account type -->
     <account-tile [account]="gainer()" [rank]="rank()" />
-    <span class="flex-1 min-w-0 truncate text-lg/5 max-sm:text-base/5 font-bold text-strong">{{
-      gainer().username | capitalizeWords
-    }}</span>
+    <span
+      class="flex-1 min-w-0 truncate text-lg/5 max-sm:text-base/5 font-bold text-strong"
+      [title]="gainer().username | capitalizeWords"
+      >{{ gainer().username | capitalizeWords }}</span
+    >
     <span class="shrink-0 font-bold text-strong tabular-nums">+{{ gainer().gain | number }} XP</span>
   `,
   host: {

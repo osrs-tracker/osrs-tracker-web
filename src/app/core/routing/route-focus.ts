@@ -3,6 +3,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter, map, pairwise } from 'rxjs';
 import { WINDOW } from '@app/core/platform/window-token';
 import { Announcer } from '@app/common/a11y/announcer';
+import { focusFromScript } from '@app/common/a11y/focus-from-script';
 
 /**
  * After a client-side navigation, moves focus to the new page's `h1`, so keyboard and screen-reader users start on the
@@ -44,10 +45,8 @@ export class RouteFocus {
     const main = this.document.querySelector('main');
     if (!main) return;
 
-    const target = main.querySelector('h1') ?? main;
-    // Focusable by script only, so it isn't a Tab stop
-    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-    target.focus(options);
+    const target = main.querySelector<HTMLElement>('h1') ?? main;
+    focusFromScript(target, options);
     // Only for `<main>`: after a focused h1 the title would repeat the page's name
     if (target === main) this.announcer.announce(this.document.title);
   }

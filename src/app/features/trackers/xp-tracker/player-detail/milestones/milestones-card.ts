@@ -86,7 +86,19 @@ export class MilestonesCard {
   });
   readonly hasMore = computed(() => this.picked().length > SHOWN);
 
-  readonly paceLine = computed(() => `At ${capitalise(this.username())}’s pace`);
+  /** Fewer days than picked: the history is shorter, or its older days failed to load */
+  private readonly shorterDays = computed(() => {
+    const days = this.result()?.days;
+    return days !== undefined && days < this.period() ? days : undefined;
+  });
+  readonly pacedDays = computed(() => {
+    const days = this.shorterDays() ?? this.period();
+    return days === 1 ? 'day' : `${days} days`;
+  });
+  readonly paceLine = computed(() => {
+    const pace = `At ${capitalise(this.username())}’s pace`;
+    return this.shorterDays() ? `${pace} over the last ${this.pacedDays()}` : pace;
+  });
   readonly emptyHint = computed(() =>
     this.period() < 90
       ? 'There’s nothing to project from yet. A longer period may have some.'
@@ -95,7 +107,7 @@ export class MilestonesCard {
   readonly noRowsText = computed(() =>
     this.target() === '200m'
       ? 'Every skill with XP this period is at 200M.'
-      : `Every skill with XP in the last ${this.period()} days is 99 already. Pick 200M.`,
+      : `Every skill with XP in the last ${this.pacedDays()} is 99 already. Pick 200M.`,
   );
 
   setPeriod(value: string): void {

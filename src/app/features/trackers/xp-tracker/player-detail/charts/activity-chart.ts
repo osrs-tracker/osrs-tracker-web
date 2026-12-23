@@ -22,12 +22,10 @@ import { TooltipMarkers } from './tooltip-markers';
       beside the Skills tab under one row of chips, so expanding the chips grows the card instead of shrinking it.
     -->
     <div class="relative h-55 lg:h-auto lg:grow lg:basis-0 lg:min-h-54.25" [class.hidden]="tableShown()">
-      <canvas #chart [class.invisible]="!series().length"></canvas>
+      <canvas #chart role="img" [class.invisible]="!series().length" [attr.aria-label]="label()"></canvas>
       @if (!series().length) {
         <p class="absolute inset-0 flex items-center justify-center px-4 text-center text-base text-muted">
-          {{
-            category() === 'minigames' ? 'No minigame totals gained in these days.' : 'Nothing gained in these days.'
-          }}
+          {{ emptyText() }}
         </p>
       }
     </div>
@@ -67,6 +65,17 @@ export class ActivityChart extends LogChart<'bar'> {
       on: !this.hidden(series.name),
     })),
   );
+
+  readonly label = computed(
+    () =>
+      `${this.series()
+        .map(({ name }) => name)
+        .join(', ')} gained per day over the period`,
+  );
+  readonly emptyText = computed(() => {
+    if (this.category() === 'minigames') return 'No minigame totals gained in these days.';
+    return this.#allSeries().length ? 'Everything below is switched off.' : 'Nothing gained in these days.';
+  });
 
   readonly tableColumns = computed(() => ['Day', ...this.series().map(({ name }) => name)]);
   readonly tableRows = computed(() => logTableRows(this.series()));

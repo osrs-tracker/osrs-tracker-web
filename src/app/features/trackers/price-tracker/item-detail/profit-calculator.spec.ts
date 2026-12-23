@@ -37,7 +37,7 @@ describe('ProfitCalculator', () => {
 
       // 1,100,000 − 1,000,000 − 22,000 tax, times the buy limit
       expect(calculator.profit()).toEqual({ perItem: 78_000, total: 5_460_000, sub: '70 × +78,000 gp after tax' });
-      expect(row(calculator, 'Margin per item')).toBe('100,000');
+      expect(row(calculator, 'Margin before tax')).toBe('100,000');
       expect(row(calculator, 'GE tax per item')).toBe('−22,000');
       expect(row(calculator, 'Return on investment')).toBe('7.80%');
     });
@@ -99,7 +99,7 @@ describe('ProfitCalculator', () => {
       // 72,000 − 70,000 − 100 (the nature rune's instant buy price)
       expect(calculator.profit()).toEqual({ perItem: 1_900, total: 133_000, sub: '70 × +1,900 gp per cast' });
       expect(row(calculator, 'Cost per cast')).toBe('−70,100');
-      expect(row(calculator, 'Max buy price for profit')).toBe('71,900');
+      expect(row(calculator, 'Break-even buy price')).toBe('71,900');
       expect(row(calculator, 'Magic XP')).toBe('4,550');
     });
 

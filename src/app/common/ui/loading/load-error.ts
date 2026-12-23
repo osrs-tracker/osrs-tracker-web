@@ -4,12 +4,14 @@ import {
   booleanAttribute,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   ElementRef,
   inject,
   input,
   output,
 } from '@angular/core';
+import { focusFromScript } from '@app/common/a11y/focus-from-script';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
 import { LucideRefreshCw } from '@lucide/angular';
 
@@ -18,9 +20,10 @@ import { LucideRefreshCw } from '@lucide/angular';
  * can be counted. `panel` replaces a card, `compact` a single value, `inline` a line under a value (`message`, kept
  * short).
  *
- * The default and `panel` variants go away while the view reloads, so Try again moves focus first, instead of letting
- * it fall to `<body>`: to `retryFocus`, else to the last heading before it in the card or section around it (or that
- * card itself), else to the page's `h1`.
+ * Try again keeps the keyboard's place instead of letting focus fall to `<body>`: on `retryFocus`, else the link
+ * `compact` sits in (a player's row), else the last heading before it in the card or section around it (or that card
+ * itself), else the page's `h1`. It moves at once where the error goes while the view reloads (the default and `panel`,
+ * `retryFocus`, a link). `compact` and `inline` can stay until the reload succeeds, so there it moves once they go.
  */
 @Component({
   selector: 'load-error',
@@ -71,6 +74,8 @@ export class LoadError {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
 
+  private focusOnceGone: HTMLElement | null = null;
+
   readonly source = input.required<string>();
   readonly message = input("Couldn't load this data.");
   readonly hint = input<string>();
@@ -87,6 +92,14 @@ export class LoadError {
   readonly shownHint = computed(() => this.hint() ?? errorHint(this.error()));
 
   constructor() {
+    // After the view is updated, when the button is off the page and focus, if it was there, fell to <body>
+    inject(DestroyRef).onDestroy(() => {
+      const target = this.focusOnceGone;
+      if (!target) return;
+      queueMicrotask(() => {
+        if (this.document.activeElement === this.document.body) focusFromScript(target, { preventScroll: true });
+      });
+    });
     afterNextRender(() => this.analyticsService.trackEvent('load_error', { error_source: this.source() }));
   }
 
@@ -96,21 +109,25 @@ export class LoadError {
     event.stopPropagation();
     this.analyticsService.trackEvent('retry', { error_source: this.source() });
     // Before the retry, so a caller that moves focus once the view loads starts from where this left it
-    if (!this.compact() && !this.inline() && this.document.activeElement === event.currentTarget) this.moveFocus();
+    const inLink = !!this.elementRef.nativeElement.closest('a');
+    const goesAway = !!this.retryFocus() || (this.compact() ? inLink : !this.inline());
+    if (this.document.activeElement === event.currentTarget) {
+      const target = this.focusTarget();
+      // Not scrolled to: the view reloads where it is
+      if (goesAway && target) focusFromScript(target, { preventScroll: true });
+      else this.focusOnceGone = target;
+    }
     this.retry.emit();
   }
 
-  private moveFocus(): void {
+  private focusTarget(): HTMLElement | null {
     const host = this.elementRef.nativeElement;
     const container = host.closest<HTMLElement>('section, article');
-    const target =
+    return (
       this.retryFocus() ??
-      (container ? (lastHeadingBefore(host, container) ?? container) : this.document.querySelector('h1'));
-    if (!target) return;
-
-    // Focusable by script only, so it isn't a Tab stop. Not scrolled to: the view reloads where it is
-    if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-    target.focus({ preventScroll: true });
+      host.closest('a') ??
+      (container ? (lastHeadingBefore(host, container) ?? container) : this.document.querySelector('h1'))
+    );
   }
 }
 

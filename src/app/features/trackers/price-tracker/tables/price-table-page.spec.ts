@@ -112,8 +112,12 @@ describe('PriceTablePage', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('thead button')!.click();
     TestBed.tick();
     expect(rowNames()).toEqual(['Dragon med helm']);
+    // the server's rows don't follow the new sort yet
+    expect(fixture.nativeElement.textContent).toContain('Updating…');
+    expect(fixture.nativeElement.textContent).not.toContain('Showing 1 of');
     flushLists();
     await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).not.toContain('Updating…');
     expect(rowNames()[0]).toBe('Item 00');
   });
 
@@ -145,9 +149,12 @@ describe('PriceTablePage', () => {
     const more = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(button =>
       button.textContent?.includes('Show 25 more'),
     );
+    document.body.append(fixture.nativeElement);
+    more!.focus();
     more!.click();
     await fixture.whenStable();
     expect(rowNames()).toHaveLength(50);
+    expect(document.activeElement?.textContent?.trim()).toBe('Item 25');
   });
 
   it('hands the browser only the first 25 rows of the default view from the server', async () => {
@@ -162,6 +169,23 @@ describe('PriceTablePage', () => {
     expect(view?.rows).toHaveLength(25);
     expect(view?.total).toBe(60);
     expect(rowNames()).toHaveLength(25);
+  });
+
+  // just after 00:00 UTC, when no row passes the volume filter
+  it('renders as loading and transfers nothing when the day has no volumes yet', async () => {
+    // Hardcore Worlds, as the server keeps the main lists from an earlier test
+    setUp('server', undefined, '', 'hardcore');
+    const set = vi.spyOn(TestBed.inject(TransferState), 'set');
+    const base = config.pricesBaseUrl.hardcore;
+    TestBed.tick();
+    httpTesting.expectOne(`${base}/mapping`).flush(items);
+    httpTesting.expectOne(`${base}/latest`).flush({ data: latest });
+    httpTesting.expectOne(req => req.url === `${base}/24h`).flush({ data: {}, timestamp: 0 });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).not.toContain('No items match');
+    expect(fixture.nativeElement.querySelectorAll('tbody skeleton').length).toBeGreaterThan(0);
+    expect(set).not.toHaveBeenCalledWith(expect.stringContaining('price-table'), expect.anything());
   });
 
   it("renders the URL's view on the server and transfers it", async () => {
@@ -196,6 +220,19 @@ describe('PriceTablePage', () => {
     expect(TestBed.inject(Location).path()).toBe('/?q=item%200&volume=any');
   });
 
+  // phones hide the price columns, which carry the clock on wider screens
+  it.each([
+    { sort: 'key', clocks: 2, beside: 'the profit too' },
+    { sort: 'buy', clocks: 1, beside: 'only the price when it is the sorted column' },
+  ])('puts the clock on old prices beside $beside', async ({ sort, clocks }) => {
+    setUp('browser', undefined, `volume=any&sort=${sort}`);
+    vi.setSystemTime(now + 3 * 60 * 60 * 1000);
+    flushLists();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('tbody tr').querySelectorAll('stale-price')).toHaveLength(clocks);
+  });
+
   it("opens a row's details with the values phones hide", async () => {
     setUp('browser');
     flushLists();
@@ -214,5 +251,15 @@ describe('PriceTablePage', () => {
       'Daily volume',
     ]);
     expect(details!.textContent).toContain('+339,990');
+
+    // sorted by another column, the profit keeps its own column on phones
+    const sort = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#price-table-sort')!;
+    sort.value = 'perLimit';
+    sort.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('dl').textContent).not.toContain('Profit');
+    expect(fixture.nativeElement.querySelector('dl').textContent).not.toContain('Per limit');
   });
 });

@@ -70,7 +70,7 @@ function priceStat(
     .replace(/ hours? /, ' hr ');
   const { value: text, tip } = amount(value, 'gp');
   const lastTrade = `Last trade was ${ago}.`;
-  return { label, info, value: text, sub: `Last trade ${short}`, tip: tip ? `${tip} ${lastTrade}` : lastTrade };
+  return { label, info, value: text, sub: `Traded ${short}`, tip: tip ? `${tip} ${lastTrade}` : lastTrade };
 }
 
 function marginStat({ item, latest, latestLoading, latestFailed }: ItemStatsInput): ItemStat {
@@ -125,7 +125,7 @@ function highAlchStat(item: Item): ItemStat {
     ...(item.highalch ? amount(item.highalch, 'gp') : { value: '–' }),
     sub: item.highalch
       ? `Low alch ${short ? formatNumberLegible(lowAlch) : formatWholeCompact(lowAlch)}`
-      : "Can't be alched for coins",
+      : "Can't be alched",
     subTip: item.highalch && short ? `Low alch ${formatWhole(lowAlch)} gp` : undefined,
   };
 }

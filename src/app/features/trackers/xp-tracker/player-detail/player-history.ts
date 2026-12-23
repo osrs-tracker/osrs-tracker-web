@@ -25,6 +25,7 @@ export interface PlayerHistory {
   readonly today: Signal<HiscoreEntry | undefined>;
   readonly todayFailed: Signal<boolean>;
   readonly firstPageFailed: Signal<boolean>;
+  readonly firstPageError: Signal<unknown>;
   readonly previousPeriodFailed: Signal<boolean>;
   /** Also true during SSR, which doesn't fetch the live hiscores, so hydration doesn't change the page */
   readonly todayLoading: Signal<boolean>;
@@ -36,6 +37,8 @@ export interface PlayerHistory {
   readonly hasMore: Signal<boolean>;
   /** The period's history is in (or there's no more, or it failed), so the chart is drawn once, complete */
   readonly periodLoaded: Signal<boolean>;
+  /** The period's older days failed to load, so what's drawn covers fewer days than picked */
+  readonly periodCutShort: Signal<boolean>;
   readonly milestonePeriodLoaded: Signal<boolean>;
   /**
    * `periodLoaded`, and the check the period before starts from is in (or failed), so the stat tiles are drawn once,
@@ -47,6 +50,7 @@ export interface PlayerHistory {
 
   readonly loadingMore: Signal<boolean>;
   readonly loadMoreFailed: Signal<boolean>;
+  readonly loadMoreError: Signal<unknown>;
   loadMore(size?: number): void;
   /** Loads as much as the failed load asked for (a longer period asks for more than a week) */
   retryLoadMore(): void;
@@ -135,9 +139,10 @@ export function playerHistory(params: {
   return {
     today,
     todayFailed: computed(() => !!todayResource.error()),
-    firstPageFailed: computed(() => !!firstPage.error()),
+    // not while Try again reloads it: error() keeps the failure until then
+    firstPageFailed: computed(() => !!firstPage.error() && !firstPage.isLoading()),
+    firstPageError: firstPage.error,
     previousPeriodFailed: computed(() => !!previousPeriodStart.error()),
-    // error() keeps the failure while Try again reloads it ('reloading'), so isLoading() tells that apart
     todayLoading: computed(() => !todayResource.hasValue() && (!todayResource.error() || todayResource.isLoading())),
     loaded,
     entries,
@@ -148,6 +153,7 @@ export function playerHistory(params: {
     }),
     hasMore,
     periodLoaded,
+    periodCutShort: computed(() => entries().length < periodSize(period()) && hasMore() && loadMoreFailed()),
     milestonePeriodLoaded: computed(() => isLoaded(milestonePeriod())),
     comparedLoaded: computed(
       // not while it reloads after failing ('reloading'): the tiles stay, showing the failure until it's in
@@ -157,12 +163,16 @@ export function playerHistory(params: {
     lastCheckedAt: computed(() => entries()[0]?.date),
     loadingMore,
     loadMoreFailed,
+    loadMoreError: more.error,
     loadMore,
     // the size that failed, from the entries loaded now
     retryLoadMore: () => loadMore(more.failed()?.size),
     reloadToday: () => todayResource.reload(),
     reloadPreviousPeriod: () => previousPeriodStart.reload(),
-    reloadFirstPage: () => firstPage.reload(),
+    reloadFirstPage: () => {
+      firstPage.reload();
+      if (previousPeriodStart.error()) previousPeriodStart.reload();
+    },
     retry: () => {
       todayResource.reload();
       if (firstPage.error()) firstPage.reload();

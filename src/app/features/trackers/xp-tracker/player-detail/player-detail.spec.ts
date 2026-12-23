@@ -137,6 +137,32 @@ describe('PlayerDetail', () => {
       expect(page.logNotice()?.label).toBe('Not tracked yet');
     });
 
+    it('says tracking failed, and tries again', async () => {
+      const page = await open(player({ scrapingOffsets: [2] }));
+      firstPage().flush(null);
+      lookup().flush(null, { status: 500, statusText: 'Error' });
+      await settle();
+      expect(page.trackingFailed()).toBe(true);
+      expect(page.trackFailure()?.error).toMatchObject({ status: 500 });
+
+      page.trackPlayer();
+      expect(page.trackingFailed()).toBe(false);
+      lookup().flush(player({ scrapingOffsets: [2, 0] }));
+      await settle();
+      expect(page.trackingFailed()).toBe(false);
+      expect(page.trackingState()).not.toBe('untracked');
+    });
+
+    it('blames the hiscores, not the connection, when the API could not reach them', async () => {
+      const page = await open(player({ scrapingOffsets: [2] }));
+      firstPage().flush(null);
+      lookup().flush(player({ scrapingOffsets: [2], refreshFailed: true }));
+      await settle();
+
+      expect(page.trackingFailed()).toBe(true);
+      expect(page.trackFailure()?.hint).toContain('hiscores');
+    });
+
     it('has started once tracking stores the first entry, and loads it', async () => {
       const page = await open(player({ scrapingOffsets: [2] }));
       firstPage().flush(null);
@@ -217,6 +243,20 @@ describe('PlayerDetail', () => {
 
       expect(page.stale()).toBe(true);
       expect(page.hiscoresFailed()).toBe(false);
+    });
+
+    // the newest check stands in for today, and its gains since itself aren't a day
+    it('leaves today out of the gains', async () => {
+      const page = await open(player());
+      firstPage().flush(entries(8));
+      await settle();
+      expect(page.diffs()).toHaveLength(8);
+
+      liveHiscores().flush(null, { status: 504, statusText: 'Gateway Timeout' });
+      await settle();
+
+      expect(page.diffs().map(({ date }) => date.getUTCDate())).toEqual([9, 8, 7, 6, 5, 4, 3]);
+      expect(page.periodDiffs()).toHaveLength(7);
     });
 
     it('fails the hiscores without a history to stand in', async () => {

@@ -1,10 +1,14 @@
 import { DecimalPipe, Location, isPlatformServer } from '@angular/common';
 import {
   Component,
+  DOCUMENT,
+  ElementRef,
+  Injector,
   PLATFORM_ID,
   TransferState,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -48,6 +52,7 @@ import {
   viewRows,
 } from './price-table';
 import { DetailsToggle } from './details-toggle';
+import { AddedRows, focusAddedRow } from './focus-added-row';
 import { ITEM_SKELETON_WIDTHS, ItemCellSkeleton } from './item-cell-skeleton';
 import { StaleNote, StalePrice } from './stale-price';
 
@@ -107,6 +112,13 @@ export default class PriceTablePage {
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
 
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+
+  /** Set by "Show 25 more" until its rows are in */
+  private added: AddedRows | null = null;
+
   readonly kind = input.required<TableKind>();
 
   /** Read once (the server renders that view) */
@@ -143,8 +155,8 @@ export default class PriceTablePage {
           return { ...lists, loadedAt: Date.now() };
         }),
         tap(lists => {
-          if (!this.isServer) return;
           const options = untracked(this.options);
+          if (!this.isServer || lacksVolumes(lists.day, options)) return;
           const rows = buildRows(kind, options.buyAt, lists.mapping, lists.latest, lists.day);
           this.transferState.set(
             this.stateKey(),
@@ -166,11 +178,17 @@ export default class PriceTablePage {
     if (!rows || !this.lists.hasValue()) return this.transferred();
     const lists = this.lists.value();
     const options = this.options();
+    if (this.isServer && lacksVolumes(lists.day, options)) return null;
     return this.toView(viewRows(rows, options, lists.loadedAt), lists, options, this.shown());
   });
 
-  /** On the server a failed load renders as loading, and the browser loads the lists itself */
-  readonly failed = computed(() => !this.isServer && !!this.lists.error());
+  /**
+   * On the server a failed load renders as loading, and the browser loads the lists itself. Not while Try again reloads
+   * them, as `error()` keeps the failure until then.
+   */
+  readonly failed = computed(() => !this.isServer && !!this.lists.error() && !this.lists.isLoading());
+  /** The rows shown are still the server's, so they don't follow the control that was just changed */
+  readonly updating = computed(() => this.lists.isLoading() && !!this.view());
 
   readonly emptyMessage = computed(() =>
     this.query() ? `No items match “${this.query()}”.` : 'No items match these filters.',
@@ -186,7 +204,7 @@ export default class PriceTablePage {
   private readonly announcement = computed(() => {
     if (this.failed()) return 'Prices didn’t load.';
     const view = this.view();
-    if (!view) return null;
+    if (!view || this.updating()) return null;
     if (!view.rows.length) return `${this.emptyMessage()} ${this.emptyHint()}`;
 
     const { sort, dir } = this.options();
@@ -248,9 +266,9 @@ export default class PriceTablePage {
     ];
   });
 
-  /** The columns phones hide (all but the key and the sorted one), shown in a row's details */
+  /** The columns narrow screens hide (all but the key and the sorted one), shown in a row's details */
   readonly detailColumns = computed(() =>
-    this.columns().filter(column => column.key !== 'key' && column.key !== this.options().sort),
+    this.columns().filter(({ key }) => key !== 'key' && key !== this.options().sort),
   );
 
   readonly memberOptions: SegmentedOption<Members>[] = [
@@ -278,6 +296,13 @@ export default class PriceTablePage {
   constructor() {
     afterNextRender(() => this.transferState.remove(this.stateKey()));
     announceChanges(this.announcement);
+    effect(() => {
+      const view = this.view();
+      const added = this.added;
+      if (!added || !view || this.updating()) return;
+      this.added = null;
+      afterNextRender(() => focusAddedRow(this.elementRef.nativeElement, added), { injector: this.injector });
+    });
   }
 
   /** Any change to the view: the browser loads the lists, if it hasn't yet */
@@ -310,6 +335,7 @@ export default class PriceTablePage {
   }
 
   showMore(): void {
+    this.added = { index: this.view()?.rows.length ?? 0, from: this.document.activeElement };
     this.interacted.set(true);
     // Before the lists load, this shows the server's rows; once they arrive, 50
     this.shown.update(shown => shown + PAGE_SIZE);
@@ -323,8 +349,8 @@ export default class PriceTablePage {
     const sorted = key === this.options().sort;
     return (
       (key === 'limit' && !sorted ? 'max-lg:hidden ' : '') +
-      (key === 'key' || sorted ? '' : 'max-sm:hidden ') +
-      (last ? 'sm:pr-card' : '')
+      (key === 'key' || sorted ? '' : 'max-md:hidden ') +
+      (last ? 'md:pr-card' : '')
     );
   }
 
@@ -341,8 +367,17 @@ export default class PriceTablePage {
     }
   }
 
-  staleFor(row: TableRow, view: TableView): string | null {
-    return this.options().volume === 'any' ? staleAge(row.tradedAt, view.loadedAt) : null;
+  /** For the clock beside the key on narrow screens: not when the sorted price, in view beside it, has its own */
+  keyStaleFor(row: TableRow, view: TableView): string | null {
+    const { sort } = this.options();
+    if ((sort === 'buy' || sort === 'sell') && this.staleFor(row, view, sort)) return null;
+    return this.staleFor(row, view);
+  }
+
+  /** A price cell passes its own side, so on Margins only the price that's old gets a clock */
+  staleFor(row: TableRow, view: TableView, side?: 'buy' | 'sell'): string | null {
+    if (this.options().volume !== 'any') return null;
+    return staleAge((side && row.sides?.[side]) ?? row.tradedAt, view.loadedAt);
   }
 
   private toView(
@@ -358,4 +393,12 @@ export default class PriceTablePage {
       loadedAt: lists.loadedAt,
     };
   }
+}
+
+/**
+ * Just after 00:00 UTC the day has no volumes yet, so no row passes the filter. The server then renders the table as
+ * loading instead of "No items match", and transfers nothing: the browser loads the lists itself.
+ */
+function lacksVolumes(day: Record<string, unknown>, options: TableOptions): boolean {
+  return options.volume !== 'any' && !Object.keys(day).length;
 }

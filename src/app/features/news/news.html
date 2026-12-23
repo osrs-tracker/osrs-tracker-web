@@ -108,7 +108,7 @@
                 }
                 <span class="flex flex-col gap-0.5 flex-1 min-w-0">
                   <span
-                    class="text-base/5.5 sm:text-base/6 lg:text-lg/6 font-bold text-strong group-hover:text-accent max-sm:line-clamp-3"
+                    class="text-base/5.5 sm:text-base/6 lg:text-lg/6 font-bold text-strong group-hover:text-accent-hover max-sm:line-clamp-3"
                     [innerHTML]="post.title"
                   ></span>
                   @if (post.description) {
@@ -143,7 +143,12 @@
     }
 
     @if (olderFailed()) {
-      <load-error source="news-archive-older" message="The older posts didn't load." (retry)="showOlder()" />
+      <load-error
+        source="news-archive-older"
+        message="The older posts didn't load."
+        [error]="olderError()"
+        (retry)="showOlder()"
+      />
     } @else if (hasOlder()) {
       <!-- Busy, not disabled, while loading: disabling the focused button would drop focus to <body> -->
       <button

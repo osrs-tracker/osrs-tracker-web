@@ -45,12 +45,15 @@ describe('paging', () => {
 
   it('keeps the failed request until the next load', () => {
     pages.load(1);
-    responses.get(1)!.error(new Error('down'));
+    const down = new Error('down');
+    responses.get(1)!.error(down);
     expect(pages.failed()).toBe(1);
+    expect(pages.error()).toBe(down);
     expect(pages.loading()).toBe(false);
 
     pages.load(1);
     expect(pages.failed()).toBeUndefined();
+    expect(pages.error()).toBeUndefined();
     answer(1, 'page 1');
     expect(pages.pages()).toEqual(['page 1']);
   });

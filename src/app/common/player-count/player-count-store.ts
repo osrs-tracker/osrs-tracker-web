@@ -62,6 +62,7 @@ export const PlayerCountStore = signalStore(
       count,
       /** Neither count loaded. Never during SSR: a failed count renders as loading, as the browser loads both again */
       failed: computed<boolean>(() => _isBrowser && !count() && !!_live.error()),
+      error: computed<unknown>(() => _live.error()),
       /**
        * The live count repeats a reading taken at least `FROZEN_AFTER` before it on every number: the world list stopped
        * updating, possibly a game outage. Not sooner, as two reads a minute apart may get the same list. Compared with every
