@@ -6,6 +6,8 @@ export interface Paging<Request, Page> {
   readonly pages: Signal<Page[]>;
   readonly loading: Signal<boolean>;
   readonly failed: Signal<Request | undefined>;
+  /** What `failed` failed with */
+  readonly error: Signal<unknown>;
   /** Loads a page, cancelling one still loading */
   load(request: Request): void;
 }
@@ -16,6 +18,7 @@ interface PagingState<Request, Page> {
   pages: Page[];
   loading: boolean;
   failed?: Request;
+  error?: unknown;
 }
 
 /**
@@ -41,10 +44,10 @@ export function paging<Request, Page>(options: {
           if (untracked(state).list === list) state.update(current => ({ ...current, ...change(current) }));
         };
 
-        update(() => ({ loading: true, failed: undefined }));
+        update(() => ({ loading: true, failed: undefined, error: undefined }));
         return options.fetch(request).pipe(
           tap(page => update(current => ({ pages: [...current.pages, page] }))),
-          catchError(() => (update(() => ({ failed: request })), EMPTY)),
+          catchError((error: unknown) => (update(() => ({ failed: request, error })), EMPTY)),
           finalize(() => update(() => ({ loading: false }))),
         );
       }),
@@ -56,6 +59,7 @@ export function paging<Request, Page>(options: {
     pages: computed(() => state().pages),
     loading: computed(() => state().loading),
     failed: computed(() => state().failed),
+    error: computed(() => state().error),
     load: request => loads.next(request),
   };
 }

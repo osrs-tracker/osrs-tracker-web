@@ -50,6 +50,7 @@ export interface PlayerHistory {
 
   readonly loadingMore: Signal<boolean>;
   readonly loadMoreFailed: Signal<boolean>;
+  readonly loadMoreError: Signal<unknown>;
   loadMore(size?: number): void;
   /** Loads as much as the failed load asked for (a longer period asks for more than a week) */
   retryLoadMore(): void;
@@ -162,6 +163,7 @@ export function playerHistory(params: {
     lastCheckedAt: computed(() => entries()[0]?.date),
     loadingMore,
     loadMoreFailed,
+    loadMoreError: more.error,
     loadMore,
     // the size that failed, from the entries loaded now
     retryLoadMore: () => loadMore(more.failed()?.size),

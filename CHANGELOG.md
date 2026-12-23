@@ -11,6 +11,8 @@
   nobody had looked up yet.
 - When the older days of a longer period don't load, the chart says so and offers a retry, and **Milestones** says how
   many days its pace is based on.
+- On phones, the line that says the hiscores don't respond wraps like normal text, instead of leaving its icon on a line
+  of its own.
 - **Compare** shows the exact XP gained when it lists only what changed, no longer cuts off long names, and shows a
   change in rank as a number with a plus or a minus.
 
@@ -32,8 +34,8 @@
 
 - News titles and the link to an item's other world are darker when you point at them in the light theme, where they
   were just too light.
-- When the site's server is the problem, the player history and the players-online count say so, instead of asking you
-  to check your connection.
+- When the site's server is the problem, the player history, older news posts and the players-online count say so,
+  instead of asking you to check your connection.
 - Amber text and icons, such as "Compare failed" and the clock on old prices, are darker in the light theme, where they
   were hard to read.
 - With a keyboard, **Show 25 more** goes on at the first new row, **Load more days** and the retry buttons keep your

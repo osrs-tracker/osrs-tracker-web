@@ -109,7 +109,7 @@
       <!-- Below 768px there's no room for the headers' sort buttons beyond the few columns shown -->
       <div
         class="md:hidden flex items-center gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-1 min-w-0 max-sm:min-w-36 text-sm text-muted"
-        [class]="isHighAlch() ? 'basis-full' : 'flex-1'"
+        [class]="isHighAlch() ? 'basis-full' : 'max-sm:flex-1 sm:basis-full'"
       >
         <label class="whitespace-nowrap" for="price-table-sort">Sort by</label>
         <select

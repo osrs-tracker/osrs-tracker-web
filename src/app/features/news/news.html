@@ -143,7 +143,12 @@
     }
 
     @if (olderFailed()) {
-      <load-error source="news-archive-older" message="The older posts didn't load." (retry)="showOlder()" />
+      <load-error
+        source="news-archive-older"
+        message="The older posts didn't load."
+        [error]="olderError()"
+        (retry)="showOlder()"
+      />
     } @else if (hasOlder()) {
       <!-- Busy, not disabled, while loading: disabling the focused button would drop focus to <body> -->
       <button

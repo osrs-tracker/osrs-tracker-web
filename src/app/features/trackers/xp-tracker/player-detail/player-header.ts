@@ -55,20 +55,23 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
       </div>
       <!-- When the hiscores don't respond the line says so, in place: a notice above would push the page down -->
       @if (stale()) {
-        <p class="flex flex-wrap items-center gap-x-1.5 text-base text-muted">
-          <svg lucideTriangleAlert class="size-4.5 shrink-0 stroke-amber" />
-          <span class="text-strong">Hiscores not responding: stats from {{ lastCheckedAt() | timeAgo }}</span>
-          ·
-          <!-- aria-disabled, not disabled: a disabled button drops focus to <body> -->
-          <button
-            type="button"
-            class="link font-bold aria-disabled:text-muted aria-disabled:cursor-wait"
-            [attr.aria-disabled]="retrying() || null"
-            (click)="onRetry($event)"
-          >
-            {{ retrying() ? 'Checking…' : 'Try again' }}
-          </button>
-        </p>
+        <!-- One run of text beside the icon, so on phones it wraps between words instead of between the parts -->
+        <div class="flex items-start gap-1.5 text-base text-muted">
+          <span class="flex items-center h-lh shrink-0"><svg lucideTriangleAlert class="size-4.5 stroke-amber" /></span>
+          <p class="min-w-0">
+            <span class="text-strong">Hiscores not responding: stats from {{ lastCheckedAt() | timeAgo }}</span>
+            ·
+            <!-- aria-disabled, not disabled: a disabled button drops focus to <body> -->
+            <button
+              type="button"
+              class="link font-bold aria-disabled:text-muted aria-disabled:cursor-wait"
+              [attr.aria-disabled]="retrying() || null"
+              (click)="onRetry($event)"
+            >
+              {{ retrying() ? 'Checking…' : 'Try again' }}
+            </button>
+          </p>
+        </div>
       } @else {
         <p class="text-base text-muted">
           @switch (trackingState()) {
