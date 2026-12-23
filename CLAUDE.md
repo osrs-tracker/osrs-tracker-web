@@ -1,9 +1,9 @@
 # osrs-tracker-web
 
 Angular 22 SSR app (zoneless, signals, standalone) on a custom Express server (`src/server/`), deployed to Kubernetes at
-https://osrs-tracker.net. Sibling repos: `~/repos/osrs-tracker-api`, `~/repos/osrs-tracker-aws`,
-`~/repos/osrs-tracker-packages` (the `@osrs-tracker/*` npm packages; next to the main checkout; `../` doesn't reach them
-from a worktree).
+https://osrs-tracker.net. Sibling repos, next to the main checkout (`../` doesn't reach them from a worktree):
+`osrs-tracker-api`, `osrs-tracker-aws` and `osrs-tracker-packages` (the `@osrs-tracker/*` npm packages). That's
+`~/local-server/` on `local-server` and `~/repos/` on the user's Desktop.
 
 **Load the `osrs-tracker-web` skill before writing, reviewing, running, deploying or committing anything here.** It
 holds the Angular conventions, SSR rules, deploy and release steps. Keep detail there, not in this file.
@@ -24,6 +24,9 @@ holds the Angular conventions, SSR rules, deploy and release steps. Keep detail 
   another one.
 - Claude Code's pushes run `.claude/hooks/pre-push-check.sh` first (lint and Prettier on the checkout being pushed).
   It's a PreToolUse hook, not a git hook: a push from your own terminal skips it.
+- Work on this repo in a session started in its checkout on `local-server` (Remote Control from a project thread), not
+  in a cloud thread: a project's cloud threads never apply `.claude/settings.json` (hooks, permissions, env), however
+  many repos are attached ([docs](https://code.claude.com/docs/en/claude-projects.md)).
 
 ## Hard rules
 

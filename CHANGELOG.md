@@ -49,6 +49,13 @@
 - The dates in a player's chart are written like those in the day log under it: 9 Dec instead of Dec 9.
 - Switching off every boss or raid in the chart says that everything is switched off, not that nothing was gained.
 
+### Behind the scenes
+
+- The automatic checks on a change now stop as soon as a newer version of that change arrives, and a check that hangs is
+  stopped within minutes instead of hours. Nothing changes for visitors.
+- The check Claude Code runs before it pushes a change no longer misses some ways of writing the push command, and
+  leaves projects without a check of their own alone.
+
 ## 2026-12-09
 
 ### Behind the scenes
