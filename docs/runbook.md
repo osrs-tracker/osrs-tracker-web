@@ -61,14 +61,15 @@ FreekMencke/fremen-cluster's `cluster/osrs-tracker/flux.yaml`, not here.
 
 The `kubectl` commands are the user's, with the admin kubeconfig (`--kubeconfig ~/.kube/admin.yaml`); the default
 `~/.kube/config` holds only the read-only `claude-agent` context. Claude Code sessions read the cluster through the
-read-only `kubernetes` and `flux` MCP servers instead (the current pods and their logs; set up on the user's machine, so
-cloud sessions have only the Grafana connector), and older logs and the metrics through the claude.ai Grafana Cloud
-connector: its tools are named by an ID or by the connector (`mcp__Grafana_Cloud__query_loki_logs`), so find them with a
-tool search for `loki`. Desktop WSL sessions often don't get connector tools (claude-kb MCP-010), and the `claude-agent`
-ServiceAccount can't reach Loki through the cluster's API proxy (checked 2026-10-15): when the search finds nothing,
-read the pods' logs with the `kubernetes` or `flux` MCP server, which reach back only to each pod's start, and ask the
-user for older lines. Use the connector to read only: it can also change dashboards and alert rules, which
-FreekMencke/fremen-cluster keeps. Writes such as a rollout restart are for the user to run.
+read-only `kubernetes` and `flux` MCP servers instead (the current pods and their logs; set up on the user's Desktop,
+not on `local-server`, whose sessions have only the Grafana connector), and older logs and the metrics through the
+claude.ai Grafana Cloud connector: its tools are named by an ID or by the connector
+(`mcp__claude_ai_Grafana_Cloud__query_loki_logs`), so find them with a tool search for `loki`. Desktop WSL sessions
+often don't get connector tools (claude-kb MCP-010), and the `claude-agent` ServiceAccount can't reach Loki through the
+cluster's API proxy (checked 2026-10-15): when the search finds nothing, read the pods' logs with the `kubernetes` or
+`flux` MCP server, which reach back only to each pod's start, and ask the user for older lines. Use the connector to
+read only: it can also change dashboards and alert rules, which FreekMencke/fremen-cluster keeps. Writes such as a
+rollout restart are for the user to run.
 
 - Pods and events: `kubectl -n osrs-tracker get pods` and `kubectl -n osrs-tracker describe deploy osrs-tracker-web`.
 - Logs: `kubectl -n osrs-tracker logs deploy/osrs-tracker-web --since=15m`, or Grafana Cloud (Explore, Loki) for older

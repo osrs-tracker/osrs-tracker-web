@@ -24,13 +24,9 @@ holds the Angular conventions, SSR rules, deploy and release steps. Keep detail 
   another one.
 - Claude Code's pushes run `.claude/hooks/pre-push-check.sh` first (lint and Prettier on the checkout being pushed).
   It's a PreToolUse hook, not a git hook: a push from your own terminal skips it.
-- Cloud sessions (claude.ai/code): put Node 26 first on the `PATH` when `node -v` is older
-  (`npm i --prefix /tmp/node26 node@26`, then `/tmp/node26/node_modules/.bin`). A session with several repos attached
-  loads no repo hooks and lists only one repo's `verify` skill, so run this checkout's `.claude/skills/verify/verify.sh`
-  yourself, before each commit and push. GitHub's GraphQL is blocked there, so `gh pr create`, `view`, `checks`, `edit`
-  and `merge` and `gh issue view` fail with a 403 (`gh pr diff` and `gh run` work): use
-  `gh api repos/osrs-tracker/osrs-tracker-web/pulls` and `…/commits/<sha>/check-runs`. The sibling repos are at
-  `../<repo>`, when attached.
+- Work on this repo in a session started in its checkout on `local-server` (Remote Control from a project thread), not
+  in a cloud thread: a project's cloud threads never apply `.claude/settings.json` (hooks, permissions, env), however
+  many repos are attached ([docs](https://code.claude.com/docs/en/claude-projects.md)).
 
 ## Hard rules
 

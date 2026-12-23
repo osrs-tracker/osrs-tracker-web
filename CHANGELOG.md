@@ -3,8 +3,9 @@
 ### Behind the scenes
 
 - The automatic checks on a change now stop as soon as a newer version of that change arrives, and a check that hangs is
-  stopped within minutes instead of hours, so fixes reach the site without waiting behind outdated checks. Nothing
-  changes for visitors.
+  stopped within minutes instead of hours. Nothing changes for visitors.
+- The check Claude Code runs before it pushes a change no longer misses some ways of writing the push command, and
+  leaves projects without a check of their own alone.
 
 ## 2026-12-09
 
