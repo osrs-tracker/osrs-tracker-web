@@ -1,14 +1,18 @@
 import { Toolbar, ToolbarWidget, ToolbarWidgetGroup } from '@angular/aria/toolbar';
 import {
+  afterNextRender,
   booleanAttribute,
   Component,
+  DOCUMENT,
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   model,
   output,
   signal,
+  untracked,
   viewChildren,
 } from '@angular/core';
 import { LucideDynamicIcon, LucideIcon } from '@lucide/angular';
@@ -121,6 +125,23 @@ export class Segmented<T> {
       const index = this.options().findIndex(option => option.value === this.value());
       const checked = this.widgets()[index];
       if (checked && !this.options()[index].disabled && !this.focusWithin()) setToolbarTabStop(this.toolbar, checked);
+    });
+
+    // When the focused option goes (a period the player's history turns out not to have), the checked one takes the
+    // focus, or it would fall to <body>. The effect runs before the options are rendered, so it still sees who had it.
+    const document = inject(DOCUMENT);
+    const injector = inject(Injector);
+    effect(() => {
+      this.options();
+      if (!untracked(this.focusWithin)) return;
+      afterNextRender(
+        () => {
+          if (document.activeElement !== document.body) return;
+          const checked = this.options().findIndex(option => option.value === this.value());
+          this.widgets()[checked]?.element.focus({ preventScroll: true });
+        },
+        { injector },
+      );
     });
   }
 

@@ -59,8 +59,11 @@ export class XpGainedChart extends LogChart<'line'> {
     const names = [SkillEnum.Overall, ...xpGainedSeries(this.data()).map(({ name }) => name)];
     return names.map(name => ({ name, color: this.cssColor(name), on: picked.has(name) }));
   });
-  readonly tableColumns = computed(() => ['Day', ...this.series().map(({ name }) => `${name} (XP)`)]);
-  readonly tableRows = computed(() => logTableRows(this.series(), true));
+  readonly tableColumns = computed(() => [
+    this.weekly() ? 'Week' : 'Day',
+    ...this.series().map(({ name }) => `${name} (XP)`),
+  ]);
+  readonly tableRows = computed(() => logTableRows(this.series(), { cumulative: true, weekly: this.weekly() }));
   readonly label = computed(() => `${[...this.playerView.skills()].join(', ')} XP gained over the period, cumulative`);
 
   /** For the chips, in CSS: Overall is the accent token, a skill without a colour (newer than the enum) muted */
@@ -81,7 +84,7 @@ export class XpGainedChart extends LogChart<'line'> {
   }
 
   protected chartOptions(): ChartOptions<'line'> {
-    return merge(logChartOptions<'line'>(this.#markers), {
+    return merge(logChartOptions<'line'>(this.#markers, this.weekly), {
       datasets: {
         line: {
           borderWidth: 2.5,

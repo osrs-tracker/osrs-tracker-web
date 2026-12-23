@@ -2,11 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { Injector, PLATFORM_ID, provideZonelessChangeDetection, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject, throwError } from 'rxjs';
+import { NEVER, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { OsrsProxyRepo } from '@app/common/api/osrs-proxy-repo';
 import { playerHistory, PlayerHistory } from './player-history';
-import { Period } from './player-view';
+import { Period } from './period';
 
 const entries = (count: number, offset: number): object[] =>
   Array.from({ length: count }, (_, i) => ({
@@ -298,5 +298,188 @@ describe('playerHistory in the browser', () => {
     await settle();
     expect(history.todayFailed()).toBe(true);
     expect(history.todayLoading()).toBe(false);
+  });
+});
+
+describe('playerHistory over 90 days', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const NEWEST = Date.UTC(2026, 11, 21);
+  const offset = signal(0);
+  const period = signal<Period>(7);
+  let httpTesting: HttpTestingController;
+  let history: PlayerHistory;
+
+  const checks = (count: number, start: number, step: number): object[] =>
+    Array.from({ length: count }, (_, i) => ({
+      date: new Date(NEWEST - (start + i * step) * DAY).toISOString(),
+      scrapingOffset: 0,
+      skills: {},
+      activities: {},
+    }));
+  const daily = checks(91, 0, 1);
+  const weekly = (count: number, start = 91): object[] => checks(count, start, 7);
+
+  const weeklyPage = (skip: number, scrapingOffset = 0): TestRequest =>
+    httpTesting.expectOne(
+      ({ params }) =>
+        params.get('resolution') === 'weekly' &&
+        params.get('limit') === '100' &&
+        params.get('skip') === String(skip) &&
+        params.get('scrapingOffset') === String(scrapingOffset),
+    );
+  const dailyPage = (skip: number): TestRequest =>
+    httpTesting.expectOne(({ params }) => !params.has('resolution') && params.get('skip') === String(skip));
+
+  const start = (platform: 'browser' | 'server' = 'browser'): void => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PLATFORM_ID, useValue: platform },
+        { provide: OsrsProxyRepo, useValue: { getPlayerHiscore: () => NEVER } },
+      ],
+    });
+    httpTesting = TestBed.inject(HttpTestingController);
+    offset.set(0);
+    period.set(7);
+    history = runInInjectionContext(TestBed.inject(Injector), () =>
+      playerHistory({
+        username: 'zezima',
+        offset,
+        table: signal('hiscore_oldschool'),
+        enabled: signal(true),
+        period,
+        milestonePeriod: signal<Period>(7),
+      }),
+    );
+    TestBed.tick();
+  };
+  const loadFirstPage = async (): Promise<void> => {
+    dailyPage(0).flush(daily.slice(0, 8));
+    dailyPage(14).flush([]);
+    await settle();
+  };
+  const settleAfter = async (request: TestRequest, body: object[]): Promise<void> => {
+    request.flush(body);
+    await settle();
+  };
+
+  it('asks for the weekly entries once a longer period is picked, apart from the daily ones', async () => {
+    start();
+    await loadFirstPage();
+    period.set(90);
+    await settle();
+    await settleAfter(dailyPage(8), daily.slice(8));
+    httpTesting.verify();
+
+    period.set(180);
+    await settle();
+    expect(history.periodLoaded()).toBe(false);
+    await settleAfter(weeklyPage(0), weekly(6));
+    expect(history.periodLoaded()).toBe(true);
+    expect(history.weekly()).toHaveLength(6);
+    // the next page of days is fetched from its length
+    expect(history.entries()).toHaveLength(91);
+
+    period.set(365);
+    await settle();
+    httpTesting.verify();
+  });
+
+  it("doesn't ask for them on the server", async () => {
+    start('server');
+    await loadFirstPage();
+    period.set(180);
+    await settle();
+    dailyPage(8);
+    httpTesting.verify();
+  });
+
+  it('leaves out the weekly entries that the daily ones still have', async () => {
+    start();
+    await loadFirstPage();
+    period.set(180);
+    await settle();
+    // the oldest daily entry is 90 days old
+    weeklyPage(0).flush([...checks(1, 88, 1), ...checks(1, 90, 1), ...weekly(3, 97)]);
+    await settleAfter(dailyPage(8), daily.slice(8));
+
+    expect(history.weekly().map(({ date }) => (NEWEST - date.getTime()) / DAY)).toEqual([97, 104, 111]);
+  });
+
+  it('loads every page of a history of over 100 weeks', async () => {
+    start();
+    await loadFirstPage();
+    period.set(3650);
+    await settle();
+    dailyPage(8).flush(daily.slice(8));
+    await settleAfter(weeklyPage(0), weekly(100));
+    expect(history.periodLoaded()).toBe(false);
+    await settleAfter(weeklyPage(100), weekly(8, 91 + 700));
+
+    expect(history.periodLoaded()).toBe(true);
+    expect(history.weekly()).toHaveLength(108);
+    httpTesting.verify();
+  });
+
+  it('says when the weekly entries failed to load, until a retry has them', async () => {
+    start();
+    await loadFirstPage();
+    period.set(180);
+    await settle();
+    dailyPage(8).flush(daily.slice(8));
+    weeklyPage(0).flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+    expect(history.periodLoaded()).toBe(true);
+    expect(history.periodCutShort()).toBe(true);
+    expect(history.loadMoreFailed()).toBe(false);
+    httpTesting.verify();
+
+    // 90 days don't need them
+    period.set(90);
+    expect(history.periodCutShort()).toBe(false);
+    period.set(180);
+
+    history.retryPeriod();
+    expect(history.periodLoaded()).toBe(false);
+    await settleAfter(weeklyPage(0), weekly(6));
+    expect(history.periodCutShort()).toBe(false);
+    expect(history.weekly()).toHaveLength(6);
+    httpTesting.verify();
+  });
+
+  it('retries the days and the weeks when both failed, showing no weeks without the days between', async () => {
+    start();
+    await loadFirstPage();
+    period.set(180);
+    await settle();
+    dailyPage(8).flush(null, { status: 500, statusText: 'Server Error' });
+    await settleAfter(weeklyPage(0), weekly(6));
+    expect(history.periodCutShort()).toBe(true);
+    expect(history.weekly()).toEqual([]);
+
+    history.retryPeriod();
+    await settleAfter(dailyPage(8), daily.slice(8));
+    expect(history.periodCutShort()).toBe(false);
+    expect(history.weekly()).toHaveLength(6);
+    httpTesting.verify();
+  });
+
+  it('starts over at another offset', async () => {
+    start();
+    await loadFirstPage();
+    period.set(180);
+    await settle();
+    dailyPage(8).flush(daily.slice(8));
+    await settleAfter(weeklyPage(0), weekly(6));
+
+    offset.set(2);
+    await settle();
+    await settleAfter(dailyPage(0), daily.slice(0, 3));
+    await settleAfter(weeklyPage(0, 2), []);
+    expect(history.weekly()).toEqual([]);
+    expect(history.allLoaded()).toBe(true);
+    httpTesting.verify();
   });
 });

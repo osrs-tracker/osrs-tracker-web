@@ -2,7 +2,7 @@ import { HiscoreSkill } from '@osrs-tracker/models';
 import { describe, expect, it } from 'vitest';
 import { failedStatTilesFor, statTilesFor } from './stat-tiles';
 import { PeriodSummary } from './player-summary';
-import { Period } from './player-view';
+import { ALL_HISTORY, Period } from './period';
 
 const overall: HiscoreSkill = { xp: 200_000_000, level: 2277, rank: 12_345 };
 
@@ -52,6 +52,14 @@ describe('statTilesFor', () => {
     expect([levels.value, kills.value]).toEqual(['–', '–']);
     // the live hiscores failed too
     expect(failedStatTilesFor(undefined, 7)[0]).toMatchObject({ label: 'Total level', value: '–', sub: 'Not loaded' });
+  });
+
+  it('names the longer periods, and the year when the history starts in another', () => {
+    const xpLabel = (period: Period, since?: Date): string =>
+      statTilesFor(overall, summary(100, undefined, { since }), period)[1].label;
+    expect(xpLabel(180)).toBe('XP last 6 months');
+    expect(xpLabel(365)).toBe('XP last 12 months');
+    expect(xpLabel(ALL_HISTORY, new Date(2020, 10, 24))).toBe('XP since 24 Nov 2020');
   });
 
   it("names a Hardcore Worlds character's rank", () => {

@@ -1,8 +1,7 @@
 import { HiscoreSkill } from '@osrs-tracker/models';
-import { format } from 'date-fns';
 import { formatNumberLegible, formatSign, formatWhole } from '@app/common/format/number-format';
 import { PeriodSummary } from './player-summary';
-import { Period } from './player-view';
+import { dayLabel, Period, periodName } from './period';
 
 export interface StatTileView {
   label: string;
@@ -25,7 +24,7 @@ export function statTilesFor(
 ): StatTileView[] {
   const totalLevel = totalLevelTile(overall, rankLabel);
   const since = summary?.since;
-  const xpLabel = since ? `XP since ${format(since, 'd MMM')}` : `XP last ${period} days`;
+  const xpLabel = since ? `XP since ${dayLabel(since)}` : `XP ${periodName(period)}`;
   if (!summary) {
     return [
       totalLevel,
@@ -77,7 +76,7 @@ export function failedStatTilesFor(
   const notLoaded = (label: string): StatTileView => ({ label, value: '–', sub: 'Not loaded', tone: 'muted' });
   return [
     overall ? totalLevelTile(overall, rankLabel) : notLoaded('Total level'),
-    notLoaded(`XP last ${period} days`),
+    notLoaded(`XP ${periodName(period)}`),
     notLoaded('Levels gained'),
     notLoaded('Boss kills'),
   ];
@@ -94,7 +93,7 @@ function totalLevelTile(overall: HiscoreSkill, rankLabel: string): StatTileView 
   };
 }
 
-/** 90 days back is as far as the history goes, so only 7D and 30D compare */
+/** 90 days back is as far as the daily history goes, so only 7D and 30D compare */
 function periodComparison(summary: PeriodSummary, period: Period): Pick<StatTileView, 'sub' | 'tone'> {
   const { xp, previousXp } = summary;
   const previous = period === 7 ? 'week' : `${period} days`;

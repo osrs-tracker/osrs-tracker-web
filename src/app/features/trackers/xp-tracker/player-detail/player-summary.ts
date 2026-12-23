@@ -1,6 +1,7 @@
 import { hiscoreDiff } from '@osrs-tracker/hiscores';
 import { HiscoreDiff, HiscoreEntry, SkillEnum, skillLevel } from '@osrs-tracker/models';
 import { BOSSES } from './activity-categories';
+import { isLong } from './period';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -35,6 +36,26 @@ export function dailyGains(current: HiscoreEntry, history: HiscoreEntry[]): Gain
     newer = entry;
     return gains;
   });
+}
+
+/**
+ * `dailyGains` per week, for a history that goes on in weekly checks: they count from the oldest check of each UTC week
+ * (from Monday), which is the one the API keeps, so the weeks of daily checks read the same.
+ */
+export function weeklyGains(current: HiscoreEntry, history: HiscoreEntry[]): Gains[] {
+  const ages = checkAges(current, history);
+  const weeks: Gains[] = [];
+  let newer = current;
+  // the live hiscores are in the day after the newest check; that check itself, in their place, starts a day
+  let newerAge = current === history[0] ? 0 : -1;
+  history.forEach((entry, i) => {
+    const weekGoesOn = i + 1 < history.length && weekOf(history[i + 1]) === weekOf(entry);
+    if (entry === current || weekGoesOn) return;
+    weeks.push({ ...hiscoreDiff(newer, entry), days: Math.max(1, ages[i] - newerAge) });
+    newer = entry;
+    newerAge = ages[i];
+  });
+  return weeks;
 }
 
 export function periodStart(
@@ -73,15 +94,18 @@ export function periodSummary(current: HiscoreEntry, history: HiscoreEntry[], da
     undefined,
   );
 
+  // a long period starts at a weekly check, up to 6 days before its first day
+  const whole = isLong(days) ? start.days >= days && start.days < days + 7 : start.days === days;
+
   // only periods of the same length compare
-  const previous = start.days === days ? periodStart(current, history, days * 2) : undefined;
+  const previous = whole && !isLong(days) ? periodStart(current, history, days * 2) : undefined;
   const previousXp =
     previous?.days === days * 2 ? overallXp(hiscoreDiff(baseline, history[previous.index])) : undefined;
 
   return {
     xp: overallXp(diff),
     previousXp,
-    since: start.days === days ? undefined : baseline.date,
+    since: whole ? undefined : baseline.date,
     levels,
     bossKills: bosses.reduce((total, boss) => total + boss.score, 0),
     mostKilled: mostKilled && { name: mostKilled.name, kills: mostKilled.score },
@@ -108,6 +132,11 @@ function checkAges(current: HiscoreEntry, history: HiscoreEntry[]): number[] {
   const newest = history[0]?.date.getTime() ?? 0;
   const sinceNewest = current === history[0] ? 0 : Math.max(0, Math.floor((current.date.getTime() - newest) / DAY));
   return history.map(entry => sinceNewest + Math.round((newest - entry.date.getTime()) / DAY));
+}
+
+/** Counts the UTC weeks from Monday (1970 started on a Thursday) */
+function weekOf(entry: HiscoreEntry): number {
+  return Math.floor((entry.date.getTime() / DAY + 3) / 7);
 }
 
 function overallXp(diff: HiscoreDiff): number {

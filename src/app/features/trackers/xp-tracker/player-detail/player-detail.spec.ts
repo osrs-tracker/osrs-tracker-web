@@ -10,6 +10,7 @@ import { fromJagex } from '@osrs-tracker/hiscores';
 import { Player, PlayerStatus, PlayerType } from '@osrs-tracker/models';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GTAG_TOKEN } from '@app/common/analytics/gtag-token';
+import { ALL_HISTORY } from './period';
 import PlayerDetail from './player-detail';
 import { TOXSICK } from './testing/jagex-hiscores';
 
@@ -35,6 +36,11 @@ const entries = (count: number): object[] =>
     scrapingOffset: 0,
     ...fromJagex(TOXSICK),
   }));
+
+const mondayOf = (date: string): number => {
+  const day = new Date(date);
+  return day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+};
 
 /** Lets resource values and effects land: a resource takes a response's value after a macrotask */
 const settle = async (): Promise<void> => {
@@ -223,6 +229,81 @@ describe('PlayerDetail', () => {
       expect(page.diffs()).toEqual([]);
       expect(page.summary()).toBeUndefined();
       expect(page.chartState()).toBe('empty');
+    });
+  });
+
+  describe('with a history of over 90 days', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const newest = new Date().setUTCHours(0, 0, 0, 0);
+    const daysAgo = (days: number): string => new Date(newest - days * DAY).toISOString();
+    /** `trackedSince` is a string at runtime */
+    const since = (days: number): Date => daysAgo(days) as unknown as Date;
+    const xpTimes = (factor: number, entry: object): object => {
+      const { skills } = entry as { skills: Record<string, { xp: number }> };
+      return { ...entry, skills: { ...skills, Overall: { ...skills['Overall'], xp: skills['Overall'].xp * factor } } };
+    };
+    const daily = entries(91).map((entry, i) => ({ ...entry, date: daysAgo(i) }));
+    const weekly = Array.from({ length: 95 }, (_, i) => ({ ...daily[0], date: daysAgo(97 + i * 7) }));
+
+    /** Opens the page and picks All; `weeks` is what the API has from before the daily entries */
+    const openAll = async (trackedSince: Date, weeks: object[]): Promise<PlayerDetail> => {
+      const page = await open(player({ trackedSince }));
+      firstPage().flush(daily.slice(0, 8));
+      await settle();
+      page.playerView.setPeriod(ALL_HISTORY);
+      await settle();
+      httpTesting.expectOne(req => req.params.get('skip') === '8').flush(daily.slice(8));
+      httpTesting.expectOne(req => req.params.get('resolution') === 'weekly').flush(weeks);
+      await settle();
+      return page;
+    };
+
+    it('shows it per week, back to its start', async () => {
+      const page = await openAll(since(755), weekly);
+
+      expect(page.playerView.periods()).toEqual([7, 30, 90, 180, 365, ALL_HISTORY]);
+      expect(page.playerView.period()).toBe(ALL_HISTORY);
+      expect(page.chartState()).toBe('ready');
+      expect(page.periodDiffs()).toHaveLength(new Set([...daily, ...weekly].map(({ date }) => mondayOf(date))).size);
+      expect(page.periodDiffs().at(-1)?.date).toEqual(new Date(daysAgo(755)));
+      // the day log and the milestones stay on the daily checks
+      expect(page.run().entries).toHaveLength(91);
+      expect(page.diffs()).toHaveLength(91);
+    });
+
+    it("starts at a reset among the weekly entries, and no longer offers what's before it", async () => {
+      const page = await openAll(
+        since(755),
+        weekly.map((entry, i) => (i < 20 ? entry : xpTimes(10, entry))),
+      );
+
+      const resetAt = new Date(daysAgo(97 + 19 * 7));
+      expect(page.longRun().resetAt).toEqual(resetAt);
+      expect(page.playerView.periods()).toEqual([7, 30, 90, 180, 365]);
+      expect(page.playerView.period()).toBe(365);
+      expect(page.summary()).toMatchObject({ xp: 0, since: resetAt });
+      expect(page.periodDiffs().at(-1)?.date).toEqual(resetAt);
+      expect(page.run().resetAt).toBeUndefined();
+    });
+
+    it('goes back to 90 days when the history turns out to be shorter', async () => {
+      const page = await openAll(since(755), []);
+
+      expect(page.playerView.periods()).toEqual([7, 30, 60, 90]);
+      expect(page.playerView.period()).toBe(90);
+    });
+
+    it('offers the longer periods once the lookup says since when, keeping a valid pick', async () => {
+      const page = await open(player({ trackedSince: null as unknown as Date }));
+      firstPage().flush(daily.slice(0, 8));
+      page.playerView.setPeriod(60);
+      await settle();
+      expect(page.playerView.period()).toBe(60);
+
+      lookup().flush(player({ trackedSince: since(130) }));
+      await settle();
+      expect(page.playerView.periods()).toEqual([7, 30, 90, 180]);
+      expect(page.playerView.period()).toBe(90);
     });
   });
 

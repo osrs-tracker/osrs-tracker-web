@@ -20,6 +20,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { overallOf, Player } from '@osrs-tracker/models';
+import { differenceInDays } from 'date-fns';
 import { EMPTY, catchError } from 'rxjs';
 import { LoadError } from '@app/common/ui/loading/load-error';
 import { Segmented, SegmentedOption } from '@app/common/ui/controls/segmented';
@@ -47,7 +48,8 @@ import { PlayerHeader } from './player-header';
 import { playerHistory } from './player-history';
 import { LogNotice, PlayerLogs } from './player-logs';
 import { failedStatTilesFor, statTilesFor } from './stat-tiles';
-import { dailyGains, periodStart, periodSummary, totalGains } from './player-summary';
+import { dailyGains, periodStart, periodSummary, totalGains, weeklyGains } from './player-summary';
+import { isLong } from './period';
 import { progressRun } from './progress-run';
 import { PlayerView } from './player-view';
 import { LucideArrowLeft } from '@lucide/angular';
@@ -131,6 +133,21 @@ export default class PlayerDetail implements OnInit {
 
   /** The gains count from the newest progress reset in the loaded history, so a reset reads as a new start */
   readonly run = computed(() => progressRun(this.history.entries(), this.history.today()));
+  /** `run` on through the weekly entries, once they're loaded: they can hold an earlier reset */
+  readonly longRun = computed(() =>
+    progressRun([...this.history.entries(), ...this.history.weekly()], this.history.today()),
+  );
+  /** The day log, Compare and Milestones stay on `run` */
+  private readonly periodRun = computed(() => (isLong(this.playerView.period()) ? this.longRun() : this.run()));
+  /** How far back the history goes: until a longer period has loaded it, the API's word for it */
+  private readonly historyDays = computed(() => {
+    const { entries, resetAt } = this.longRun();
+    const oldest = this.history.allLoaded() ? entries.at(-1)?.date : this.playerDetail()?.trackedSince;
+    const since = resetAt ?? oldest;
+    const until = this.history.current()?.date ?? new Date();
+    // trackedSince is a string at runtime
+    return since ? differenceInDays(until, new Date(since)) : 0;
+  });
   /** The history before the reset is no part of this run: the older pages can't add to it */
   readonly hasMore = computed(() => this.history.hasMore() && !this.run().resetAt);
 
@@ -184,14 +201,15 @@ export default class PlayerDetail implements OnInit {
   readonly #skipped = computed(() => (this.history.today() || !this.history.todayFailed() ? 0 : 1));
   readonly periodDiffs = computed(() => {
     const current = this.history.current();
-    const entries = this.run().entries;
+    const entries = this.periodRun().entries;
     if (!current || !entries.length) return [];
     const { index } = periodStart(current, entries, this.playerView.period());
+    if (isLong(this.playerView.period())) return weeklyGains(current, entries.slice(0, index + 1));
     return this.allDiffs().slice(this.#skipped(), index + 1);
   });
   readonly chartState = computed(() => {
     if (!this.history.periodLoaded()) return 'loading';
-    return this.run().entries.length > 1 ? 'ready' : 'empty';
+    return this.periodRun().entries.length > 1 ? 'ready' : 'empty';
   });
 
   readonly emptyChartText = computed(() => {
@@ -226,7 +244,9 @@ export default class PlayerDetail implements OnInit {
   readonly summary = computed(() => {
     const current = this.history.current();
     if (!current) return undefined;
-    const compared = progressRun(this.history.comparedEntries(), this.history.today()).entries;
+    const compared = isLong(this.playerView.period())
+      ? this.longRun().entries
+      : progressRun(this.history.comparedEntries(), this.history.today()).entries;
     return periodSummary(current, compared, this.playerView.period());
   });
 
@@ -265,6 +285,7 @@ export default class PlayerDetail implements OnInit {
       if (this.stale()) return this.retrying() ? 'Checking the hiscores…' : this.staleNotice();
       return this.retried() ? 'The hiscores responded: these are today’s stats.' : null;
     });
+    this.playerView.connect(this.historyDays);
     inject(ModeRanks).connect({ username: this.username, player: this.playerDetail, hiscore: this.history.current });
 
     effect(() => {

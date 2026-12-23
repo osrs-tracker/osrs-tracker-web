@@ -12,7 +12,7 @@
       [trackingState]="trackingState()"
       [trackedAt]="trackedAt()"
       [lastCheckedAt]="history.lastCheckedAt()"
-      [resetAt]="run().resetAt"
+      [resetAt]="longRun().resetAt"
       [stale]="stale()"
       [retrying]="retrying()"
       (retry)="reloadToday()"
@@ -108,8 +108,8 @@
         [state]="chartState()"
         [minigame]="chartedMinigame()"
         [emptyText]="emptyChartText()"
-        [cutShort]="history.periodCutShort() && !run().resetAt"
-        (retry)="history.retryLoadMore()"
+        [cutShort]="history.periodCutShort() && !longRun().resetAt"
+        (retry)="history.retryPeriod()"
       />
 
       <div class="order-4 md:col-start-2 md:row-start-2 min-w-0 flex flex-col gap-6">

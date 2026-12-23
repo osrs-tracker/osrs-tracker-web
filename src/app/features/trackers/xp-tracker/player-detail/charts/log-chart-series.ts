@@ -2,6 +2,7 @@ import { SkillEnum } from '@osrs-tracker/models';
 import { addDays, format } from 'date-fns';
 import { ChartTableRow } from '@app/common/charts/chart-table';
 import { formatWhole } from '@app/common/format/number-format';
+import { dayLabel } from '../period';
 import { Gains } from '../player-summary';
 
 /** A day's point; gains across a gap in the history go on its last day, with `from` its first */
@@ -43,16 +44,25 @@ export function activitySeries(diffs: Gains[], category: ReadonlySet<string>): C
     .sort((a, b) => b.total - a.total);
 }
 
-export function logTableRows(series: ChartSeries[], cumulative = false): ChartTableRow[] {
+/** "5 Oct – 11 Oct", with the year when it isn't this year: the weeks can go back several */
+export function weekLabel({ x, from }: LogPoint): string {
+  return from === undefined ? dayLabel(x) : `${format(from, 'd MMM')} – ${dayLabel(x)}`;
+}
+
+export function logTableRows(series: ChartSeries[], { cumulative = false, weekly = false } = {}): ChartTableRow[] {
   return (series[0]?.points ?? [])
-    .map(({ x, from }, i) => ({
-      key: x,
+    .map((point, i) => ({
+      key: point.x,
       cells: [
-        from === undefined ? format(x, 'EEE d MMM') : `${format(from, 'd MMM')} – ${format(x, 'd MMM')}`,
+        weekly ? weekLabel(point) : rowLabel(point),
         ...series.map(({ points }) => formatWhole(points[i].y - (cumulative ? (points[i - 1]?.y ?? 0) : 0))),
       ],
     }))
     .reverse();
+}
+
+function rowLabel({ x, from }: LogPoint): string {
+  return from === undefined ? format(x, 'EEE d MMM') : `${format(from, 'd MMM')} – ${format(x, 'd MMM')}`;
 }
 
 function skillsIn(diffs: Gains[]): string[] {

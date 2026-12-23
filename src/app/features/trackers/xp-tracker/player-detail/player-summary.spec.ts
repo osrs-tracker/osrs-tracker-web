@@ -2,7 +2,7 @@ import { fromJagex, JagexHiscoreJson } from '@osrs-tracker/hiscores';
 import { ActivityEnum, HiscoreEntry, SkillEnum } from '@osrs-tracker/models';
 import { describe, expect, it } from 'vitest';
 import { THE_FRAKING, TOXSICK } from './testing/jagex-hiscores';
-import { dailyGains, periodSummary } from './player-summary';
+import { dailyGains, periodSummary, weeklyGains } from './player-summary';
 
 const HOUR = 60 * 60 * 1000;
 /** The last daily check was an hour ago */
@@ -138,8 +138,71 @@ describe('periodSummary', () => {
     });
   });
 
+  describe('over a long period', () => {
+    // 100 XP a day; the stored checks at `daysAgo`
+    const checks = (...daysAgo: number[]): HiscoreEntry[] => daysAgo.map(days => entry(100_000 - days * 100, days));
+    const today = live(100_050);
+
+    it('counts from the weekly check its first day falls in the week of', () => {
+      expect(periodSummary(today, checks(0, 1, 177, 184, 191), 180)).toMatchObject({ xp: 18_450, since: undefined });
+      expect(periodSummary(today, checks(0, 1, 172, 179, 186), 180)).toMatchObject({ xp: 18_650, since: undefined });
+    });
+
+    it('says since when with a week missing there, or a shorter history', () => {
+      const missing = checks(0, 1, 179, 187);
+      expect(periodSummary(today, missing, 180)?.since).toEqual(missing[3].date);
+      const shorter = checks(0, 1, 120);
+      expect(periodSummary(today, shorter, 180)?.since).toEqual(shorter[2].date);
+    });
+
+    it("doesn't compare, also when the checks fall right", () => {
+      expect(periodSummary(today, checks(0, 180, 360), 180)).toMatchObject({ xp: 18_050, previousXp: undefined });
+    });
+  });
+
   it('has nothing to sum without a second entry', () => {
     const only = entry(500);
     expect(periodSummary(only, [only], 7)).toBeUndefined();
+  });
+});
+
+describe('weeklyGains', () => {
+  /** 2026-11-30 is a Monday; 100 XP a day */
+  const at = (day: string, time = '00:00:20'): HiscoreEntry => {
+    const date = new Date(`${day}T${time}Z`);
+    const days = Math.floor((date.getTime() - Date.UTC(2026, 0, 1)) / (24 * HOUR));
+    return { ...entry(days * 100), date };
+  };
+  const daily = ['12-02', '12-01', '11-30', '11-29', '11-28', '11-27', '11-26', '11-25'].map(day => at(`2026-${day}`));
+  const weekly = [at('2026-11-23'), at('2026-11-16'), at('2026-11-09')];
+  const read = (gains: ReturnType<typeof weeklyGains>): unknown[] =>
+    gains.map(({ date, days, skills }) => [date.toISOString().slice(5, 10), days, skills[SkillEnum.Overall].xp]);
+
+  it('counts daily and weekly checks from the oldest of each UTC week, without a jump between them', () => {
+    // Wednesday the 25th is a daily check, but the week's Monday is only in the weekly ones
+    expect(read(weeklyGains(at('2026-12-02', '15:00:00'), [...daily, ...weekly]))).toEqual([
+      ['11-30', 3, 200],
+      ['11-23', 7, 700],
+      ['11-16', 7, 700],
+      ['11-09', 7, 700],
+    ]);
+  });
+
+  it('ends at the newest check when that stands in for the live hiscores', () => {
+    const history = [...daily, ...weekly];
+    expect(read(weeklyGains(history[0], history)).slice(0, 2)).toEqual([
+      ['11-30', 2, 200],
+      ['11-23', 7, 700],
+    ]);
+    // on a Monday, the newest check starts a week that has no gains yet
+    expect(read(weeklyGains(history[2], history.slice(2)))[0]).toEqual(['11-23', 7, 700]);
+  });
+
+  it('spans the weeks without a check', () => {
+    const history = [at('2026-11-30'), at('2026-11-12')];
+    expect(read(weeklyGains(at('2026-11-30', '15:00:00'), history))).toEqual([
+      ['11-30', 1, 0],
+      ['11-12', 18, 1_800],
+    ]);
   });
 });

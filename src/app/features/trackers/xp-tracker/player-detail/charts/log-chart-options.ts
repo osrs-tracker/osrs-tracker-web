@@ -1,16 +1,28 @@
-import { ChartOptions } from 'chart.js';
+import { ChartOptions, Scale } from 'chart.js';
+import { format } from 'date-fns';
 import { timeBinLabel } from '@app/common/charts/time-bins';
-import { LogPoint } from './log-chart-series';
+import { LogPoint, weekLabel } from './log-chart-series';
 import { MARKER_HEIGHT, MARKER_WIDTH, TooltipMarkers } from './tooltip-markers';
 
-export function logChartOptions<TType extends 'line' | 'bar'>(markers: TooltipMarkers): ChartOptions<TType> {
+/** Just over a year: the same day twice on one axis needs its year */
+const YEARS_SPAN = 380 * 24 * 60 * 60 * 1000;
+
+export function logChartOptions<TType extends 'line' | 'bar'>(
+  markers: TooltipMarkers,
+  weekly: () => boolean,
+): ChartOptions<TType> {
   // typed as a bar chart's: the options used here have the same shape for line charts
   const options: ChartOptions<'bar'> = {
     scales: {
       x: {
         time: { unit: 'day', displayFormats: { day: 'd MMM' } },
         // room between the day labels, so narrow charts skip some instead of crowding them
-        ticks: { autoSkipPadding: 16 },
+        ticks: {
+          autoSkipPadding: 16,
+          callback(this: Scale, time) {
+            return format(time, this.max - this.min > YEARS_SPAN ? 'MMM yyyy' : 'd MMM');
+          },
+        },
       },
       y: { beginAtZero: true },
     },
@@ -24,7 +36,9 @@ export function logChartOptions<TType extends 'line' | 'bar'>(markers: TooltipMa
         callbacks: {
           title: ([item]) => {
             if (!item) return '';
-            const { x, from } = item.raw as LogPoint;
+            const point = item.raw as LogPoint;
+            if (weekly()) return weekLabel(point);
+            const { x, from } = point;
             const day = timeBinLabel(x, 'day');
             return from === undefined ? day : `${timeBinLabel(from, 'day')} – ${day}`;
           },

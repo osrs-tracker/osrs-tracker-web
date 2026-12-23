@@ -1,12 +1,12 @@
-import { inject, Service, signal } from '@angular/core';
+import { computed, inject, Service, Signal, signal } from '@angular/core';
 import { SkillEnum } from '@osrs-tracker/models';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
+import { DailyPeriod, offeredPeriod, Period, periodsFor } from './period';
 
 /** Other holds Clues and Minigames, one grid above the other */
 export type TopTab = 'skills' | 'bosses' | 'raids' | 'other';
 export type ChartView = Exclude<TopTab, 'other'> | 'clues' | 'minigames';
 export type ActivityView = Exclude<ChartView, 'skills'>;
-export type Period = 7 | 30 | 60 | 90;
 
 @Service({ autoProvided: false })
 export class PlayerView {
@@ -14,20 +14,29 @@ export class PlayerView {
 
   readonly top = signal<TopTab>('skills');
   readonly chart = signal<ChartView>('skills');
-  readonly period = signal<Period>(7);
+  readonly #pickedPeriod = signal<Period>(7);
+  readonly #historyDays = signal<Signal<number> | undefined>(undefined);
+  /** The periods to choose from, which follow how far the history goes back */
+  readonly periods = computed(() => periodsFor(this.#historyDays()?.() ?? 0));
+  /** The picked one is kept, so it's back when it's only gone until the history's start is known */
+  readonly period = computed(() => offeredPeriod(this.#pickedPeriod(), this.periods()));
   /** Apart from the chart's period; 7 is what the page loads first */
-  readonly milestonePeriod = signal<Period>(7);
+  readonly milestonePeriod = signal<DailyPeriod>(7);
 
   readonly skills = signal<ReadonlySet<string>>(new Set([SkillEnum.Overall]));
   readonly hidden = signal<ReadonlySet<string>>(new Set());
   readonly minigame = signal<string | undefined>(undefined);
 
+  connect(historyDays: Signal<number>): void {
+    this.#historyDays.set(historyDays);
+  }
+
   setPeriod(period: Period): void {
-    this.period.set(period);
+    this.#pickedPeriod.set(period);
     this.analyticsService.trackOption('chart_period', period);
   }
 
-  setMilestonePeriod(period: Period): void {
+  setMilestonePeriod(period: DailyPeriod): void {
     this.milestonePeriod.set(period);
     this.analyticsService.trackOption('milestone_period', period);
   }

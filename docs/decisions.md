@@ -2,6 +2,19 @@
 
 Choices that look like accidents without their context: what was decided, why, and when to revisit. Newest first.
 
+## The player chart counts per week beyond 90 days (2026-12-23)
+
+- **Context:** the API keeps a player's daily checks for 90 days, and one per UTC week (the oldest, from Monday) from
+  before that (osrs-tracker/osrs-tracker-api#284).
+- **Decision:** 6M, 1Y and All read the daily part per week too (`weeklyGains`), so the chart has no jump where the
+  weekly checks begin. Each appears a week after the history passes the period before it (`periodsFor`), so it always
+  adds a point, and 60D goes when 6M comes: more than six don't fit a 320px screen. A long period starts at the weekly
+  check its first day falls after, up to 6 days early, and isn't compared with the one before it.
+- **Loaded late:** the browser asks for the weekly checks once a longer period is picked, as most visits look at 7 days.
+  Until then `trackedSince` decides what's offered, so a reset from before the last 90 days, which only the weekly
+  checks show, takes 1Y or All away after a longer period is opened. The pick then moves to the longest one left.
+- **Not changed:** the day log, Compare and Milestones pick or count single days, so they stay on the daily checks.
+
 ## Hardcore Worlds is a band under the players-online total, not a stack (2026-11-19)
 
 - **Context:** players on Hardcore Worlds are inside `total`, `members` and `f2p` (a subset, recorded as `hardcore` from
