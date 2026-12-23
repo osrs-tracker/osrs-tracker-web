@@ -140,7 +140,7 @@ token in `src/styles/tailwind/theme.css`.
   change. Pictures are never cropped (Home's news is a 2×2 grid of picture-on-top cards; tablets show four of them in a
   row, the `compact:` variant). List rows are one line: no second line, 40px tiles as on desktop, 16px names, the item
   price beside the change pill. Margins and High-alch show two columns of numbers, so their rows are smaller there: 32px
-  tiles (28px below `xs`), 14px names and numbers, 12px headers.
+  tiles (28px below `xs`, both `rounded-lg`), 14px names and numbers, 12px headers.
 - **Icons:** every line icon is Lucide's, through `@lucide/angular` (`docs/decisions.md`): import the icon's component
   (`LucideSearch`) and write `<svg lucideSearch class="size-4.5" strokeWidth="2.5" />`; pick from
   https://lucide.dev/icons, never hand-draw one or take it from another set. Weight with `strokeWidth` (a `stroke-width`

@@ -20,16 +20,15 @@
 
 - **High-alch profit** and **Margins** say "Updating…" and dim the old rows while your filter or sort loads. They kept
   the old rows under the new filter, as if those were its results.
-- With volume on **Any**, Margins now puts the clock only on the price that's old. It showed on both, with the older
-  one's age.
-- Just after 00:00 UTC, when the day has no trade volumes yet, both lists open as loading. They said "No items match
-  these filters" for a moment first.
+- With volume on **Any**, the clock on old prices also shows on phones, beside the margin or profit: you had to open the
+  row to see that its prices were hours old. In an opened row and on wider screens, Margins puts it only on the price
+  that's old. It showed on both, with the older one's age.
+- Just after 00:00 UTC, when the day has no trade volumes yet, both lists open as loading while your browser asks for
+  them again. They opened with "No items match these filters".
 - On screens narrower than 768px, such as small tablets, both lists use the phone layout, with the other columns behind
   each row's arrow. The full table left almost no room for the item names there. On phones the rows are a little
   smaller, so far more of each name fits beside the margin and the per-limit profit: on a small phone the names had no
   room at all. The filter boxes no longer cut off their own text there.
-- With volume on **Any**, the clock on old prices also shows on phones, beside the margin or profit. You had to open the
-  row to see that its prices were hours old.
 - The profit calculator's **Margin per item** is now **Margin before tax**, as the margin at the top of the page has the
   tax taken off, and **Max buy price for profit** is now **Break-even buy price**, as at that price you make nothing. A
   profit of exactly 0 is no longer green.
@@ -48,7 +47,8 @@
   a chart or list is loading.
 - Long names of players and items show in full when you point at them, and cut-off lines in a player's tiles open on a
   tap too.
-- The dates in a player's chart are written like those in the day log under it: 9 Dec instead of Dec 9.
+- The dates in a player's chart are written like those in the day log under it: 9 Dec instead of Dec 9. The dates of
+  Home's news put the day first too.
 - Switching off every boss or raid in the chart says that everything is switched off, not that nothing was gained.
 
 ### Fixes
