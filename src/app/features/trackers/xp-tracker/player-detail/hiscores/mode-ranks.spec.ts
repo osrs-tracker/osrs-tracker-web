@@ -79,6 +79,7 @@ describe('ModeRanks', () => {
       username: 'zezima',
       player: signal(player({ type: PlayerType.Ironman, combatLevel: 45 })),
       hiscore: signal({ date: new Date(), scrapingOffset: 0, activities: {}, ...onePure() }),
+      live: signal(true),
     });
   });
 

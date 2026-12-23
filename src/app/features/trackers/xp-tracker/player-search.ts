@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { booleanAttribute, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
@@ -8,14 +8,14 @@ import { LucideSearch } from '@lucide/angular';
   selector: 'player-search',
   host: { class: 'block w-full' },
   template: `
-    <form autocomplete="off" class="search-box">
+    <form autocomplete="off" class="search-box" [class.bg-ground]="onCard()">
       <ng-content select="[leading]" />
-      <label for="player-search" class="sr-only">Player name</label>
+      <label for="player-search" class="sr-only">{{ label() }}</label>
       <input
         id="player-search"
         type="search"
         class="search-box-input"
-        placeholder="Player name, e.g. Zezima"
+        [placeholder]="placeholder()"
         name="player"
         [(ngModel)]="usernameQuery"
         autocomplete="off"
@@ -37,6 +37,11 @@ import { LucideSearch } from '@lucide/angular';
 })
 export class PlayerSearch {
   private readonly analyticsService = inject(AnalyticsService);
+
+  readonly label = input('Player name');
+  readonly placeholder = input('Player name, e.g. Zezima');
+  /** The box is card-coloured itself, so on a card it takes the page's colour */
+  readonly onCard = input(false, { transform: booleanAttribute });
 
   readonly usernameQuery = signal('');
 

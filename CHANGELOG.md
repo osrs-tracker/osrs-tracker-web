@@ -2,6 +2,10 @@
 
 ### Player pages
 
+- Players who are no longer on the hiscores keep their page. It said "No player called …" and hid the history we still
+  had; now it says when they were last found, offers a search for their new name, and shows their stats, chart and day
+  log up to that day. We can't tell a new name from a ban, so the page mentions both.
+- When the hiscores miss a player just once, their page stays as it is, with a line under the name and a **Try again**.
 - Your favourite players stay in your list. When the hiscores couldn't find a favourite for a moment, or the player had
   changed their name, the site quietly took them off. Now only your recent lookups are tidied up that way, and only when
   the player really no longer exists.

@@ -87,8 +87,8 @@ describe('PlayerDetail', () => {
   afterEach(() => localStorage.clear());
 
   describe('tracking the player', () => {
-    it('shows the not-found state when they no longer exist (404)', async () => {
-      const page = await open(player());
+    it('shows the not-found state for a player who was never tracked (404)', async () => {
+      const page = await open(player({ scrapingOffsets: [] }));
       lookup().flush(null, { status: 404, statusText: 'Not Found' });
       await settle();
 
@@ -232,6 +232,108 @@ describe('PlayerDetail', () => {
 
     page.setLogView('days');
     expect(TestBed.inject(Location).path()).toBe(URL);
+  });
+
+  describe('when the hiscores no longer have the player', () => {
+    const NOT_FOUND = { status: 404, statusText: 'Not Found' };
+    const missingFor = (hours: number): Partial<Player> => ({
+      hiscoreNotFoundSince: new Date(Date.now() - hours * 60 * 60 * 1000),
+      trackedSince: new Date(Date.UTC(2026, 7, 8, 2)),
+    });
+
+    it('keeps the history of a player missing for two checks, and asks for no live hiscores', async () => {
+      const page = await open(player(missingFor(26)));
+      firstPage().flush(entries(8));
+      lookup().flush(null, NOT_FOUND);
+      await settle();
+
+      expect(page.gone()).toBe(true);
+      expect(page.playerDetail()).not.toBeNull();
+      httpTesting.expectNone(req => req.url.includes('/index_lite.json'));
+      expect(page.stale()).toBe(false);
+      expect(page.history.todayLoading()).toBe(false);
+      expect(page.savedHistory()).toEqual({ text: 'History', dates: '8\u00a0Aug to 10\u00a0Oct' });
+      expect(page.goneText()).toContain('Last found on Sat 10 October.');
+      expect(page.diffs().map(({ date }) => date.getUTCDate())).toEqual([9, 8, 7, 6, 5, 4, 3]);
+      expect(page.savedDates()).toEqual({ newest: '10 Oct', period: '3 Oct to 10 Oct' });
+    });
+
+    it('only says so on the line under the name after one missed check', async () => {
+      const page = await open(player(missingFor(2)));
+      firstPage().flush(entries(8));
+      await settle();
+      expect(page.stale()).toBe(false);
+
+      lookup().flush(null, NOT_FOUND);
+      await settle();
+      expect(page.gone()).toBe(false);
+      expect(page.missed()).toBe(true);
+      expect(page.stale()).toBe(true);
+      expect(page.staleNotice()).toBe(
+        'ToxSick isn’t on the hiscores right now, so these are their stats from Sat 10 Oct.',
+      );
+    });
+
+    // a lookup within a day of the last one doesn't ask the hiscores again, so it finds the player
+    it('says so too when only the live hiscores answer without them', async () => {
+      const page = await open(player());
+      firstPage().flush(entries(8));
+      liveHiscores().flush(null, NOT_FOUND);
+      await settle();
+
+      expect(page.missed()).toBe(true);
+    });
+
+    it('asks again on Try again, and is back to normal once they answer', async () => {
+      const page = await open(player());
+      firstPage().flush(entries(8));
+      liveHiscores().flush(null, NOT_FOUND);
+      lookup().flush(null, NOT_FOUND);
+      await settle();
+
+      page.reloadToday();
+      await settle();
+      liveHiscores().flush(TOXSICK);
+      lookup().flush(player());
+      await settle();
+      expect(page.missed()).toBe(false);
+      expect(page.stale()).toBe(false);
+    });
+
+    it('goes back to normal when the lookup finds a gone player again', async () => {
+      const page = await open(player({ scrapingOffsets: [], pausedScrapingOffsets: [0] }));
+      firstPage().flush(entries(8));
+      await settle();
+      expect(page.gone()).toBe(true);
+
+      lookup().flush(player());
+      await settle();
+      expect(page.gone()).toBe(false);
+      liveHiscores().flush(TOXSICK);
+      await settle();
+      expect(page.history.today()).toBeDefined();
+      expect(page.savedDates()).toBeUndefined();
+    });
+
+    it('stays gone when the lookup could not reach the hiscores', async () => {
+      const page = await open(player(missingFor(48)));
+      firstPage().flush(entries(8));
+      lookup().flush(player({ ...missingFor(48), refreshFailed: true }));
+      await settle();
+
+      expect(page.gone()).toBe(true);
+      expect(page.stale()).toBe(false);
+    });
+
+    it('has no dates or stats when nothing was saved at the tracking time', async () => {
+      const page = await open(player({ scrapingOffsets: [2], ...missingFor(48), trackedSince: null }));
+      firstPage().flush(null);
+      await settle();
+
+      expect(page.nothingSaved()).toBe(true);
+      expect(page.savedHistory()).toEqual({ text: 'No history saved at 00:00\u00a0UTC' });
+      expect(page.goneText()).not.toContain('Last found');
+    });
   });
 
   describe('when the live hiscores fail', () => {

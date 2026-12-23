@@ -8,11 +8,20 @@ export interface StatTileView {
   label: string;
   value: string;
   sub: string;
+  subEnd?: string;
   tone: 'muted' | 'up' | 'down';
   tip?: string;
   /** The whole line, for when it's cut off; one item per line */
   subTip?: string;
   comparisonFailed?: boolean;
+}
+
+/** The dates a gone player's stats are from: they're no longer today's */
+export interface SavedDates {
+  /** "29 Sep to 6 Oct", the period's checks */
+  period: string;
+  /** "6 Oct", the newest check */
+  newest: string;
 }
 
 export function statTilesFor(
@@ -22,14 +31,14 @@ export function statTilesFor(
   comparisonFailed = false,
   /** `rankLabel` of the player's type */
   rankLabel = 'Rank',
+  saved?: SavedDates,
 ): StatTileView[] {
-  const totalLevel = totalLevelTile(overall, rankLabel);
-  const since = summary?.since;
-  const xpLabel = since ? `XP since ${format(since, 'd MMM')}` : `XP last ${period} days`;
+  const totalLevel = totalLevelTile(overall, rankLabel, saved);
+  const xpLabel = periodLabel(period, summary?.since, saved);
   if (!summary) {
     return [
       totalLevel,
-      { label: xpLabel, value: '–', sub: 'From the next check', tone: 'muted' },
+      { label: xpLabel, value: '–', sub: saved ? 'Only one check' : 'From the next check', tone: 'muted' },
       { label: 'Levels gained', value: '–', sub: '', tone: 'muted' },
       { label: 'Boss kills', value: '–', sub: '', tone: 'muted' },
     ];
@@ -37,7 +46,7 @@ export function statTilesFor(
 
   const levelCount = summary.levels.reduce((total, { from, to }) => total + to - from, 0);
   const levels = summary.levels.map(({ skill, from, to }) => `${skill} ${from} → ${to}`);
-  const comparison = periodComparison(summary, period);
+  const comparison = saved ? { sub: saved.period, tone: 'muted' as const } : periodComparison(summary, period);
   const mostKilled = summary.mostKilled
     ? `Most: ${summary.mostKilled.name} (${formatWhole(summary.mostKilled.kills)})`
     : '';
@@ -48,7 +57,7 @@ export function statTilesFor(
       value: formatNumberLegible(summary.xp),
       tip: `${formatWhole(summary.xp)} XP`,
       // a period cut short by the history's start or a gap has nothing to compare with anyway
-      ...(comparisonFailed && !summary.since && summary.previousXp === undefined
+      ...(comparisonFailed && !saved && !summary.since && summary.previousXp === undefined
         ? { sub: '', tone: 'muted', comparisonFailed }
         : { ...comparison, subTip: comparison.sub }),
     },
@@ -83,13 +92,21 @@ export function failedStatTilesFor(
   ];
 }
 
-function totalLevelTile(overall: HiscoreSkill, rankLabel: string): StatTileView {
+function periodLabel(period: Period, since: Date | undefined, saved: SavedDates | undefined): string {
+  // the dates are in the line under the number
+  if (saved) return since ? 'XP gained' : `XP in ${period} days`;
+  return since ? `XP since ${format(since, 'd MMM')}` : `XP last ${period} days`;
+}
+
+function totalLevelTile(overall: HiscoreSkill, rankLabel: string, saved?: SavedDates): StatTileView {
   const rank = overall.rank !== null ? `${rankLabel} ${formatWhole(overall.rank)}` : undefined;
+  const subEnd = rank && saved ? ` on ${saved.newest}` : '';
   return {
     label: 'Total level',
     value: formatWhole(overall.level),
     sub: rank ?? 'Unranked',
-    subTip: rank,
+    subEnd,
+    subTip: rank && rank + subEnd,
     tone: 'muted',
   };
 }
