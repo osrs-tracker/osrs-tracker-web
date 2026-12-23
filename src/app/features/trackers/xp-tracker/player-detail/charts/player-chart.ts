@@ -75,11 +75,13 @@ interface ChartHeading {
       @if (state() !== 'empty') {
         <!--
           On phones the periods get a row of their own, under the title and the switch. On tablets too with more than
-          four, which don't fit beside the switch there.
+          four, which don't fit beside the switch there. Not hydrated: at another tracking time than the server's the
+          browser starts with fewer periods, and Angular put the later ones in the server's buttons in the wrong order.
         -->
         @let ownRow = periods().length > 4;
         <div class="flex flex-wrap gap-2" [class]="ownRow ? 'max-lg:contents' : 'max-sm:contents'">
           <segmented
+            ngSkipHydration
             stretch
             [class]="ownRow ? 'max-lg:order-last max-lg:w-full' : 'max-sm:order-last max-sm:w-full'"
             label="Period"
