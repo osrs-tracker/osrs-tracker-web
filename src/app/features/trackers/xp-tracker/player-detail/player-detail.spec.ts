@@ -8,7 +8,7 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { fromJagex } from '@osrs-tracker/hiscores';
 import { Player, PlayerStatus, PlayerType } from '@osrs-tracker/models';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GTAG_TOKEN } from '@app/common/analytics/gtag-token';
 import PlayerDetail from './player-detail';
 import { TOXSICK } from './testing/jagex-hiscores';
@@ -254,8 +254,33 @@ describe('PlayerDetail', () => {
       expect(page.history.todayLoading()).toBe(false);
       expect(page.savedHistory()).toEqual({ text: 'History', dates: '8\u00a0Aug to 10\u00a0Oct' });
       expect(page.goneText()).toContain('Last found on Sat 10 October.');
-      expect(page.diffs().map(({ date }) => date.getUTCDate())).toEqual([9, 8, 7, 6, 5, 4, 3]);
+      expect(page.diffs().map(({ date }) => date.getDate())).toEqual([9, 8, 7, 6, 5, 4, 3]);
       expect(page.savedDates()).toEqual({ newest: '10 Oct', period: '3 Oct to 10 Oct' });
+    });
+
+    describe('west of UTC', () => {
+      beforeEach(() => vi.stubEnv('TZ', 'America/Los_Angeles'));
+      afterEach(() => vi.unstubAllEnvs());
+
+      it("dates a gone player's checks as the day log does", async () => {
+        const page = await open(player(missingFor(26)));
+        firstPage().flush(entries(8));
+        lookup().flush(null, NOT_FOUND);
+        await settle();
+
+        expect(page.savedHistory()).toEqual({ text: 'History', dates: '8\u00a0Aug to 10\u00a0Oct' });
+        expect(page.goneText()).toContain('Last found on Sat 10 October.');
+        expect(page.savedDates()).toEqual({ newest: '10 Oct', period: '3 Oct to 10 Oct' });
+      });
+
+      it('dates the stats of a player who missed one check the same', async () => {
+        const page = await open(player(missingFor(2)));
+        firstPage().flush(entries(8));
+        lookup().flush(null, NOT_FOUND);
+        await settle();
+
+        expect(page.staleNotice()).toContain('their stats from Sat 10 Oct.');
+      });
     });
 
     it('only says so on the line under the name after one missed check', async () => {

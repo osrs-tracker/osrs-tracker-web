@@ -170,7 +170,8 @@ export class PlayerHeader {
   readonly staleText = computed(() => {
     const checkedAt = this.lastCheckedAt();
     if (!this.missed()) return `Hiscores not responding: stats from ${timeAgo(checkedAt)}`;
-    return `Not found on the hiscores right now${checkedAt ? `: stats from ${format(checkedAt, 'EEE d MMM')}` : ''}`;
+    const stats = checkedAt ? `: stats from ${format(this.dayOf(checkedAt), 'EEE d MMM')}` : '';
+    return `Not found on the hiscores right now${stats}`;
   });
 
   readonly isFavorite = computed(() => this.xpTrackerStore.isFavoritePlayer(this.playerDetail().username));
