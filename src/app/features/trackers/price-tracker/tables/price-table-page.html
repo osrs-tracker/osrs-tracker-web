@@ -114,7 +114,7 @@
         <label class="whitespace-nowrap" for="price-table-sort">Sort by</label>
         <select
           id="price-table-sort"
-          class="w-full h-10 pl-3 pr-9 rounded-xl border-border bg-card text-base font-bold text-strong cursor-pointer focus:border-accent focus:ring-accent"
+          class="w-full h-10 pl-3 pr-9 rounded-xl border-border bg-card text-base font-bold text-strong cursor-pointer hover:bg-row focus:border-accent focus:ring-accent"
           (change)="sortBy($any($event.target).value, false)"
         >
           @for (column of columns(); track column.key) {
@@ -292,7 +292,7 @@
             </tr>
             @if (open) {
               <tr class="md:hidden border-b border-row" [id]="'price-row-details-' + row.id">
-                <td class="pb-4 pl-17 pr-4" [attr.colspan]="columns().length + 2">
+                <td class="pb-4 pl-17 sm:pl-18 pr-card" [attr.colspan]="columns().length + 2">
                   <p class="text-sm font-bold text-strong">{{ row.name }}</p>
                   <dl class="flex flex-col gap-1.5 mt-2 text-sm">
                     @for (column of detailColumns(); track column.key) {

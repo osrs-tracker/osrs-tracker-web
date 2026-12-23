@@ -143,6 +143,7 @@ describe('PlayerDetail', () => {
       lookup().flush(null, { status: 500, statusText: 'Error' });
       await settle();
       expect(page.trackingFailed()).toBe(true);
+      expect(page.trackFailure()?.error).toMatchObject({ status: 500 });
 
       page.trackPlayer();
       expect(page.trackingFailed()).toBe(false);
@@ -150,6 +151,16 @@ describe('PlayerDetail', () => {
       await settle();
       expect(page.trackingFailed()).toBe(false);
       expect(page.trackingState()).not.toBe('untracked');
+    });
+
+    it('blames the hiscores, not the connection, when the API could not reach them', async () => {
+      const page = await open(player({ scrapingOffsets: [2] }));
+      firstPage().flush(null);
+      lookup().flush(player({ scrapingOffsets: [2], refreshFailed: true }));
+      await settle();
+
+      expect(page.trackingFailed()).toBe(true);
+      expect(page.trackFailure()?.hint).toContain('hiscores');
     });
 
     it('has started once tracking stores the first entry, and loads it', async () => {

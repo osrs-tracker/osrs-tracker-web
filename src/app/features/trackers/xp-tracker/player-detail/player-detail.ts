@@ -160,9 +160,10 @@ export default class PlayerDetail implements OnInit {
       (this.history.loaded() || this.history.firstPageFailed()),
   );
 
-  private readonly trackFailed = signal(false);
+  /** `hint` for an answer without an error: the API couldn't reach the hiscores */
+  readonly trackFailure = signal<{ error?: unknown; hint?: string } | undefined>(undefined);
   /** Tracking starts with the visit, so when that fails nothing else would say so: the player looks not tracked yet */
-  readonly trackingFailed = computed(() => this.trackFailed() && this.trackingState() === 'untracked');
+  readonly trackingFailed = computed(() => !!this.trackFailure() && this.trackingState() === 'untracked');
   readonly trackingState = computed(() => {
     const player = this.playerDetail();
     if (!player || !isTrackedFor(player, this.scrapingOffset())) return 'untracked';
@@ -353,7 +354,7 @@ export default class PlayerDetail implements OnInit {
 
   trackPlayer(): void {
     const offset = this.scrapingOffset();
-    this.trackFailed.set(false);
+    this.trackFailure.set(undefined);
 
     this.osrsTrackerRepo
       .trackPlayer(this.username, offset)
@@ -364,7 +365,7 @@ export default class PlayerDetail implements OnInit {
           // rethrows); after any other failure the page still shows the player it resolved, with a retry
           if (isNotFound(err)) this.playerDetail.set(null);
           else if (err instanceof HttpErrorResponse && err.status === 503) return this.#pageErrorHandler(err);
-          else this.trackFailed.set(true);
+          else this.trackFailure.set({ error: err });
           return EMPTY;
         }),
       )
@@ -373,7 +374,9 @@ export default class PlayerDetail implements OnInit {
           if (!player) return; // the API took us for a bot and recorded nothing
           const wasTracked = isTrackedFor(this.playerDetail()!, offset);
           this.playerDetail.set(player);
-          this.trackFailed.set(!!player.refreshFailed);
+          this.trackFailure.set(
+            player.refreshFailed ? { hint: 'The hiscores aren’t responding. Try again in a minute.' } : undefined,
+          );
           // tracking an offset stores its first entry, so load it
           if (!wasTracked && isTrackedFor(player, offset)) this.history.reloadFirstPage();
         },

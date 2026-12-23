@@ -154,6 +154,8 @@
                   panel
                   source="player-track"
                   message="Couldn't start tracking this player."
+                  [error]="trackFailure()?.error"
+                  [hint]="trackFailure()?.hint"
                   (retry)="trackPlayer()"
                 />
               } @else {
