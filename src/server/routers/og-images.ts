@@ -88,7 +88,7 @@ const renderPlayerLazily: RenderPlayerCard = async player =>
 const renderPlayersOnlineLazily: RenderPlayersOnlineCard = async samples =>
   (await import('../og/players-online-card')).renderPlayersOnlineCard(samples);
 
-/** `keep: false` serves the image without caching it (an item card drawn without its icon) */
+/** `keep: false` is for a short while only: an item card drawn without its icon, or an outdated image */
 type Card = { kind: 'image'; png: Uint8Array; keep: boolean } | { kind: 'not-found' } | { kind: 'busy' };
 
 /**
