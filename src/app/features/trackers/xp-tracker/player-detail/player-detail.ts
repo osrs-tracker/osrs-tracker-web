@@ -325,7 +325,10 @@ export default class PlayerDetail implements OnInit {
         wasGone = true;
         return `No longer on the hiscores. ${this.goneText()}`;
       }
-      if (this.stale()) return this.retrying() ? 'Checking the hiscores…' : this.staleNotice();
+      if (this.stale()) {
+        wasGone = false; // so Try again's outcome is read, not that they're back
+        return this.retrying() ? 'Checking the hiscores…' : this.staleNotice();
+      }
       if (wasGone) return `${capitalise(this.username)} is on the hiscores again.`;
       return this.retried() ? 'The hiscores responded: these are today’s stats.' : null;
     });
