@@ -739,6 +739,16 @@ Choices that look like accidents without their context: what was decided, why, a
   cache hit in about 1 ms instead of a render of about 100 to 150 ms and for serving the last good render when the API
   fails. `/players-online`, rendered every minute (2,880 renders a day), had no requests yet, so it renders per request
   like the other pages (about 50 to 125 ms).
+- **Update (2026-12-23):** a render whose API requests fail still answers 200, with error boxes, and used to replace the
+  good copy of Home. The app now reports a render's failed requests to the auto-generator
+  (`ssrFailedRequestInterceptor`, through Angular's `REQUEST_CONTEXT`, so nothing about it is in the response), which
+  then keeps the last full page, logs what failed and renders again after a minute (`autoGenerateRetry`) instead of
+  five. One failed block (only the news) counts as much as all of them: a whole page a little old beats a fresh one with
+  a hole. The full page is kept for 24 hours (`pageCache.ttl`): it holds only the news and which players and items were
+  looked up, as the browser loads their XP and prices, so within a day it's at most one daily check behind. With no full
+  page (a pod that starts while the API is down), the page with error boxes is cached, so readiness doesn't wait and
+  visitors don't add to the API's load; their browsers load the missing blocks themselves. Failed requests with
+  `SSR_TIMEOUT` don't count, as they render as loading. An API that answers 200 with empty lists isn't noticed.
 - **Revisit:** above 2 replicas, or if the auto-generated page list grows a lot.
 
 ## Production-only configuration (2026-10-04)

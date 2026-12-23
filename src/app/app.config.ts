@@ -23,6 +23,7 @@ import { CustomErrorHandler } from './core/error-handling/error-handler';
 import { baseUrlInterceptor } from './core/interceptors/base-url-interceptor';
 import { loadingIndicatorInterceptor } from './core/interceptors/loading-indicator-interceptor';
 import { shareRequestInterceptor } from './core/interceptors/share-request-interceptor';
+import { ssrFailedRequestInterceptor } from './core/interceptors/ssr-failed-request-interceptor';
 import { ssrTimeoutInterceptor } from './core/interceptors/ssr-timeout-interceptor';
 import { ssrUserAgentInterceptor } from './core/interceptors/ssr-user-agent-interceptor';
 import { alignAnchorScrolling } from './core/routing/anchor-offset';
@@ -39,6 +40,7 @@ export const appConfig: ApplicationConfig = {
         shareRequestInterceptor,
         ssrUserAgentInterceptor,
         ssrTimeoutInterceptor,
+        ssrFailedRequestInterceptor,
       ]),
     ),
     provideRouter(
