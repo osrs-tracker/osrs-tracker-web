@@ -1,12 +1,16 @@
 import { fromJagex, JagexHiscoreJson } from '@osrs-tracker/hiscores';
 import { ActivityEnum, HiscoreEntry, SkillEnum } from '@osrs-tracker/models';
-import { describe, expect, it } from 'vitest';
+import { format } from 'date-fns';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { THE_FRAKING, TOXSICK } from './testing/jagex-hiscores';
 import { dailyGains, periodSummary, weeklyGains } from './player-summary';
+import { trackedDay } from './tracked-day';
 
 const HOUR = 60 * 60 * 1000;
 /** The last daily check was an hour ago */
 const checked = (daysAgo: number): Date => new Date(Date.now() - HOUR - daysAgo * 24 * HOUR);
+
+const dayOf = ({ date }: HiscoreEntry): Date => trackedDay(date, 0);
 
 /** An entry checked `daysAgo`, with `xp` overall XP, a Sailing level and boss kill counts (`null` is unranked) */
 const entry = (xp: number, daysAgo = 0, sailing = 80, kills: Record<string, number | null> = {}): HiscoreEntry => ({
@@ -43,7 +47,7 @@ describe('periodSummary', () => {
   it('leaves out the comparison when the history is shorter than two periods', () => {
     expect(periodSummary(history[0], history.slice(0, 4), 2)?.previousXp).toBeUndefined();
     // and sums what there is since the oldest entry when it's shorter than one
-    expect(periodSummary(history[0], history.slice(0, 2), 7)).toMatchObject({ xp: 100, since: history[1].date });
+    expect(periodSummary(history[0], history.slice(0, 2), 7)).toMatchObject({ xp: 100, since: dayOf(history[1]) });
   });
 
   describe('with a gap in the history', () => {
@@ -55,7 +59,7 @@ describe('periodSummary', () => {
       expect(periodSummary(gapped[0], gapped, 2)).toMatchObject({
         xp: 400,
         previousXp: undefined,
-        since: gapped[2].date,
+        since: dayOf(gapped[2]),
       });
       expect(periodSummary(gapped[0], gapped, 7)).toMatchObject({ xp: 450, since: undefined });
       // the previous period would start in the gap
@@ -64,11 +68,11 @@ describe('periodSummary', () => {
 
     it('dates the gains across it by its first day and spans all its days', () => {
       expect(dailyGains(live(530), gapped).map(({ date, days }) => [date, days])).toEqual([
-        [gapped[0].date, 1],
-        [gapped[1].date, 1],
-        [gapped[2].date, 5],
-        [gapped[3].date, 1],
-        [gapped[4].date, 1],
+        [dayOf(gapped[0]), 1],
+        [dayOf(gapped[1]), 1],
+        [dayOf(gapped[2]), 5],
+        [dayOf(gapped[3]), 1],
+        [dayOf(gapped[4]), 1],
       ]);
     });
 
@@ -76,7 +80,7 @@ describe('periodSummary', () => {
       const stale = gapped.slice(2);
       expect(dailyGains(live(530), stale)[0].days).toBe(7);
       expect(periodSummary(live(530), stale, 7)).toMatchObject({ xp: 480, since: undefined });
-      expect(periodSummary(live(530), stale, 2)).toMatchObject({ xp: 430, since: stale[0].date });
+      expect(periodSummary(live(530), stale, 2)).toMatchObject({ xp: 430, since: dayOf(stale[0]) });
     });
   });
 
@@ -150,9 +154,9 @@ describe('periodSummary', () => {
 
     it('says since when with a week missing there, or a shorter history', () => {
       const missing = checks(0, 1, 179, 187);
-      expect(periodSummary(today, missing, 180)?.since).toEqual(missing[3].date);
+      expect(periodSummary(today, missing, 180)?.since).toEqual(dayOf(missing[3]));
       const shorter = checks(0, 1, 120);
-      expect(periodSummary(today, shorter, 180)?.since).toEqual(shorter[2].date);
+      expect(periodSummary(today, shorter, 180)?.since).toEqual(dayOf(shorter[2]));
     });
 
     it("doesn't compare, also when the checks fall right", () => {
@@ -168,15 +172,15 @@ describe('periodSummary', () => {
 
 describe('weeklyGains', () => {
   /** 2026-11-30 is a Monday; 100 XP a day */
-  const at = (day: string, time = '00:00:20'): HiscoreEntry => {
+  const at = (day: string, time = '00:00:20', scrapingOffset = 0): HiscoreEntry => {
     const date = new Date(`${day}T${time}Z`);
     const days = Math.floor((date.getTime() - Date.UTC(2026, 0, 1)) / (24 * HOUR));
-    return { ...entry(days * 100), date };
+    return { ...entry(days * 100), date, scrapingOffset };
   };
   const daily = ['12-02', '12-01', '11-30', '11-29', '11-28', '11-27', '11-26', '11-25'].map(day => at(`2026-${day}`));
   const weekly = [at('2026-11-23'), at('2026-11-16'), at('2026-11-09')];
   const read = (gains: ReturnType<typeof weeklyGains>): unknown[] =>
-    gains.map(({ date, days, skills }) => [date.toISOString().slice(5, 10), days, skills[SkillEnum.Overall].xp]);
+    gains.map(({ date, days, skills }) => [format(date, 'MM-dd'), days, skills[SkillEnum.Overall].xp]);
 
   it('counts daily and weekly checks from the oldest of each UTC week, without a jump between them', () => {
     // Wednesday the 25th is a daily check, but the week's Monday is only in the weekly ones
@@ -196,6 +200,22 @@ describe('weeklyGains', () => {
     ]);
     // on a Monday, the newest check starts a week that has no gains yet
     expect(read(weeklyGains(history[2], history.slice(2)))[0]).toEqual(['11-23', 7, 700]);
+  });
+
+  describe.each(['America/Los_Angeles', 'Pacific/Auckland'])('in %s', timeZone => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('dates the weeks as the day log does, at the tracking offset', () => {
+      vi.stubEnv('TZ', timeZone);
+      expect(read(weeklyGains(at('2026-12-02', '15:00:00'), [...daily, ...weekly]))[1]).toEqual(['11-23', 7, 700]);
+
+      // 23:00 UTC starts the next date's day
+      const history = ['2026-12-01', '2026-11-30', '2026-11-23'].map(day => at(day, '23:00:20', -1));
+      expect(read(weeklyGains(history[0], history))).toEqual([
+        ['12-01', 1, 100],
+        ['11-24', 7, 700],
+      ]);
+    });
   });
 
   it('spans the weeks without a check', () => {

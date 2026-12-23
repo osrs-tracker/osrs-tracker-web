@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ALL_HISTORY, dayLabel, offeredPeriod, periodsFor } from './period';
+import { ALL_HISTORY, dayLabel, dayRange, offeredPeriod, periodsFor } from './period';
 
 describe('periodsFor', () => {
   it.each([
@@ -31,5 +31,12 @@ describe('dayLabel', () => {
     vi.useFakeTimers({ now: new Date(2027, 0, 2, 12), toFake: ['Date'] });
     expect(dayLabel(new Date(2027, 0, 1))).toBe('1 Jan');
     expect(dayLabel(new Date(2026, 11, 31))).toBe('31 Dec 2026');
+  });
+
+  it('gives a range the year once when both days are in it', () => {
+    vi.useFakeTimers({ now: new Date(2027, 0, 9, 12), toFake: ['Date'] });
+    expect(dayRange(new Date(2027, 0, 1), new Date(2027, 0, 8))).toEqual(['1 Jan', '8 Jan']);
+    expect(dayRange(new Date(2026, 11, 28), new Date(2027, 0, 4))).toEqual(['28 Dec 2026', '4 Jan']);
+    expect(dayRange(new Date(2026, 11, 10), new Date(2026, 11, 17))).toEqual(['10 Dec', '17 Dec 2026']);
   });
 });

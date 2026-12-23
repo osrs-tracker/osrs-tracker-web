@@ -12,15 +12,23 @@ import {
   viewChild,
 } from '@angular/core';
 import { Player, PlayerStatus, PlayerType } from '@osrs-tracker/models';
+import { format } from 'date-fns';
 import { Icon } from '@app/common/icon/icon';
 import { CapitalizePipe } from '@app/common/format/capitalize-pipe';
-import { TimeAgoPipe } from '@app/common/format/time-ago-pipe';
+import { timeAgo, TimeAgoPipe } from '@app/common/format/time-ago-pipe';
 import { focusFromScript } from '@app/common/a11y/focus-from-script';
 import { AnalyticsService } from '@app/common/analytics/analytics-service';
 import { AccountTile } from '../account-tile';
 import { XpTrackerStore } from '../xp-tracker-store';
 import { dayLabel } from './period';
+import { trackedDay } from './tracked-day';
 import { LucideExternalLink, LucideStar, LucideTriangleAlert } from '@lucide/angular';
+
+export interface SavedHistory {
+  text: string;
+  /** "24 Sep to 20 Dec", after `text` */
+  dates?: string;
+}
 
 export type TrackingState = 'tracked' | 'started' | 'untracked';
 
@@ -35,19 +43,24 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
       <!-- On phones the combat level always sits under the name: whether it fits beside it changes when SOLIX loads,
            which shifted the page on a slow first visit -->
       <div class="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-baseline gap-x-3 gap-y-1">
+        <!-- Without its href it's plain text: they aren't on the hiscores to link to. The same element either way, so
+             the name keeps the focus it has when a lookup finds them again -->
         <a
-          class="flex items-center gap-2.5 min-w-0 text-strong hover:text-accent"
-          target="_blank"
-          rel="noopener"
-          title="Open on the Old School Hiscores"
-          [href]="hiscoreUrl()"
+          class="flex items-center gap-2.5 min-w-0 text-strong"
+          [class]="gone() ? '' : 'hover:text-accent'"
+          [attr.target]="gone() ? null : '_blank'"
+          [attr.rel]="gone() ? null : 'noopener'"
+          [attr.title]="gone() ? null : 'Open on the Old School Hiscores'"
+          [attr.href]="gone() ? null : hiscoreUrl()"
         >
           <!-- a one-word name too wide for a narrow phone breaks inside the word, keeping the icon beside it -->
           <h1 #name class="min-w-0 wrap-anywhere text-2xl sm:text-4xl leading-none font-bold">
             {{ player.username | capitalizeWords }}
           </h1>
-          <svg lucideExternalLink class="size-4.5 shrink-0 text-muted" />
-          <span class="sr-only">(opens the Old School Hiscores in a new tab)</span>
+          @if (!gone()) {
+            <svg lucideExternalLink class="size-4.5 shrink-0 text-muted" />
+            <span class="sr-only">(opens the Old School Hiscores in a new tab)</span>
+          }
         </a>
         <span class="hidden sm:block self-center w-px h-5.5 bg-border" aria-hidden="true"></span>
         <span class="flex items-baseline gap-1.5 text-lg font-bold text-text tabular-nums" title="Combat level">
@@ -60,7 +73,7 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
         <div class="flex items-start gap-1.5 text-base text-muted">
           <span class="flex items-center h-lh shrink-0"><svg lucideTriangleAlert class="size-4.5 stroke-amber" /></span>
           <p class="min-w-0">
-            <span class="text-strong">Hiscores not responding: stats from {{ lastCheckedAt() | timeAgo }}</span>
+            <span class="text-strong">{{ staleText() }}</span>
             ·
             <!-- aria-disabled, not disabled: a disabled button drops focus to <body> -->
             <button
@@ -73,6 +86,15 @@ export type TrackingState = 'tracked' | 'started' | 'untracked';
             </button>
           </p>
         </div>
+      } @else if (gone()) {
+        @let history = savedHistory();
+        <!-- Phones have no room for "from" on the one line -->
+        <p class="text-base text-muted min-h-lh text-balance">
+          {{ history.text }}
+          @if (history.dates) {
+            <span class="max-sm:hidden">from </span>{{ history.dates }}
+          }
+        </p>
       } @else {
         <p class="text-base text-muted">
           @switch (trackingState()) {
@@ -128,8 +150,20 @@ export class PlayerHeader {
   /** The progress reset the history starts from, when it's in the loaded history */
   readonly resetAt = input<Date>();
   readonly stale = input(false);
+  /** Why it's `stale`: the hiscores answered, without this player */
+  readonly missed = input(false);
+  /** No longer on the hiscores: `savedHistory` says what's left */
+  readonly gone = input(false);
+  readonly savedHistory = input<SavedHistory>({ text: '' });
   readonly retrying = input(false);
   readonly retry = output();
+
+  readonly staleText = computed(() => {
+    const checkedAt = this.lastCheckedAt();
+    if (!this.missed()) return `Hiscores not responding: stats from ${timeAgo(checkedAt)}`;
+    const stats = checkedAt ? `: stats from ${format(this.trackedDayOf(checkedAt), 'EEE d MMM')}` : '';
+    return `Not found on the hiscores right now${stats}`;
+  });
 
   readonly isFavorite = computed(() => this.xpTrackerStore.isFavoritePlayer(this.playerDetail().username));
 
@@ -162,9 +196,14 @@ export class PlayerHeader {
     this.retry.emit();
   }
 
-  /** `trackedSince` is a string at runtime */
+  /** As the day log dates it, with the year when it isn't this year */
   dayOf(check: Date | string): string {
-    return dayLabel(new Date(check));
+    return dayLabel(this.trackedDayOf(check));
+  }
+
+  /** `trackedSince` is a string at runtime */
+  private trackedDayOf(check: Date | string): Date {
+    return trackedDay(new Date(check), this.xpTrackerStore.scrapingOffset());
   }
 
   toggleFavorite(): void {

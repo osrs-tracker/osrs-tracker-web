@@ -1,4 +1,4 @@
-import { format, isThisYear } from 'date-fns';
+import { format, isSameYear, isThisYear } from 'date-fns';
 
 /** The days the daily checks are kept, and the periods they're enough for */
 export const DAILY_PERIODS = [7, 30, 60, 90] as const;
@@ -29,14 +29,23 @@ export function offeredPeriod(picked: Period, periods: Period[]): Period {
   return periods.find(period => period >= picked) ?? periods.at(-1)!;
 }
 
+/** "7 days" */
+export function periodLength(period: Period): string {
+  if (period === 180) return '6 months';
+  return period === 365 ? '12 months' : `${period} days`;
+}
+
 /** "last 7 days" */
 export function periodName(period: Period): string {
-  if (period === 180) return 'last 6 months';
-  if (period === 365) return 'last 12 months';
-  return period === ALL_HISTORY ? 'over all history' : `last ${period} days`;
+  return period === ALL_HISTORY ? 'over all history' : `last ${periodLength(period)}`;
 }
 
 /** "5 Oct", with the year when it isn't this year */
 export function dayLabel(date: Date | number): string {
   return format(date, isThisYear(date) ? 'd MMM' : 'd MMM yyyy');
+}
+
+/** Two `dayLabel`s, the first without the year that both are in: "29 Sep" and "6 Oct 2025" */
+export function dayRange(from: Date, to: Date): [string, string] {
+  return [isSameYear(from, to) ? format(from, 'd MMM') : dayLabel(from), dayLabel(to)];
 }

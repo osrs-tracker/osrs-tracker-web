@@ -32,7 +32,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: osrs-tracker-web
-          image: freekmencke/osrs-tracker-web@sha256:9dfa493edefdfaa6c78750ac22408226c2e53e90d6d798bf4cc0076f1cd8e433
+          image: freekmencke/osrs-tracker-web@sha256:0f412308081e1b825c2b5790d189e9bf60e837771d9203ed837098de2fa1b51d
           imagePullPolicy: IfNotPresent
           env:
             - name: HOST

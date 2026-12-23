@@ -5,6 +5,7 @@ import { HiscoreEntry } from '@osrs-tracker/models';
 import { map } from 'rxjs';
 import { JagexHiscoreTable, OsrsProxyRepo } from '@app/common/api/osrs-proxy-repo';
 import { OsrsTrackerRepo } from '@app/common/api/osrs-tracker-repo';
+import { isNotFound } from '@app/core/routing/resolver-error';
 import { paging } from '@app/common/paging/paging';
 import { isLong } from './period';
 
@@ -24,9 +25,12 @@ interface PageRequest {
 
 /** The history as the page reads it; the resources stay inside, as their `value()` throws in the error state */
 export interface PlayerHistory {
-  /** The live hiscores, only fetched in the browser */
+  /** The live hiscores, only fetched in the browser, for a player who's on them */
   readonly today: Signal<HiscoreEntry | undefined>;
+  /** Also for a player who left the hiscores, whose newest entry stands in for today just the same */
   readonly todayFailed: Signal<boolean>;
+  /** The hiscores answered, without this player */
+  readonly todayNotFound: Signal<boolean>;
   readonly firstPageFailed: Signal<boolean>;
   readonly firstPageError: Signal<unknown>;
   readonly previousPeriodFailed: Signal<boolean>;
@@ -80,10 +84,12 @@ export function playerHistory(params: {
   /** The table with the player's live stats, `liveTable` */
   table: Signal<JagexHiscoreTable>;
   enabled: Signal<boolean>;
+  /** Whether the live hiscores have the player: not when they left them */
+  live: Signal<boolean>;
   period: Signal<number>;
   milestonePeriod: Signal<number>;
 }): PlayerHistory {
-  const { username, offset, table, enabled, period, milestonePeriod } = params;
+  const { username, offset, table, enabled, live, period, milestonePeriod } = params;
   const osrsProxyRepo = inject(OsrsProxyRepo);
   const osrsTrackerRepo = inject(OsrsTrackerRepo);
   const isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -106,7 +112,7 @@ export function playerHistory(params: {
   });
 
   const todayResource = rxResource({
-    params: () => (isBrowser && enabled() ? { username, offset: offset(), table: table() } : undefined),
+    params: () => (isBrowser && enabled() && live() ? { username, offset: offset(), table: table() } : undefined),
     stream: ({ params }) => osrsProxyRepo.getPlayerHiscore(params.username, params.offset, params.table),
   });
   const firstPage = rxResource({
@@ -168,12 +174,15 @@ export function playerHistory(params: {
 
   return {
     today,
-    todayFailed: computed(() => !!todayResource.error()),
+    todayFailed: computed(() => !live() || !!todayResource.error()),
+    todayNotFound: computed(() => isNotFound(todayResource.error())),
     // not while Try again reloads it: error() keeps the failure until then
     firstPageFailed: computed(() => !!firstPage.error() && !firstPage.isLoading()),
     firstPageError: firstPage.error,
     previousPeriodFailed: computed(() => !!previousPeriodStart.error()),
-    todayLoading: computed(() => !todayResource.hasValue() && (!todayResource.error() || todayResource.isLoading())),
+    todayLoading: computed(
+      () => live() && !todayResource.hasValue() && (!todayResource.error() || todayResource.isLoading()),
+    ),
     loaded,
     entries,
     comparedEntries: computed(() => {

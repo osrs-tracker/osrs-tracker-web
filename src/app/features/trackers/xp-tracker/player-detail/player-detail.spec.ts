@@ -8,11 +8,12 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { fromJagex } from '@osrs-tracker/hiscores';
 import { Player, PlayerStatus, PlayerType } from '@osrs-tracker/models';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GTAG_TOKEN } from '@app/common/analytics/gtag-token';
-import { ALL_HISTORY } from './period';
+import { ALL_HISTORY, dayLabel, dayRange } from './period';
 import PlayerDetail from './player-detail';
 import { TOXSICK } from './testing/jagex-hiscores';
+import { trackedDay } from './tracked-day';
 
 @Component({ template: '' })
 class ErrorPage {}
@@ -93,8 +94,8 @@ describe('PlayerDetail', () => {
   afterEach(() => localStorage.clear());
 
   describe('tracking the player', () => {
-    it('shows the not-found state when they no longer exist (404)', async () => {
-      const page = await open(player());
+    it('shows the not-found state for a player who was never tracked (404)', async () => {
+      const page = await open(player({ scrapingOffsets: [] }));
       lookup().flush(null, { status: 404, statusText: 'Not Found' });
       await settle();
 
@@ -180,7 +181,7 @@ describe('PlayerDetail', () => {
       await settle();
 
       expect(page.trackingState()).toBe('started');
-      expect(page.logNotice()).toMatchObject({ label: 'Tracking started', date: trackedSince });
+      expect(page.logNotice()).toMatchObject({ label: 'Tracking started', date: new Date(2026, 9, 14) });
     });
 
     it.each([
@@ -214,7 +215,7 @@ describe('PlayerDetail', () => {
       expect(page.run()).toMatchObject({ resetAt });
       expect(page.run().entries).toHaveLength(3);
       expect(page.diffs()).toHaveLength(3);
-      expect(page.summary()).toMatchObject({ xp: 0, since: resetAt });
+      expect(page.summary()).toMatchObject({ xp: 0, since: new Date(2026, 9, 8) });
       expect(page.history.hasMore()).toBe(true);
       expect(page.hasMore()).toBe(false);
     });
@@ -246,8 +247,8 @@ describe('PlayerDetail', () => {
     const weekly = Array.from({ length: 95 }, (_, i) => ({ ...daily[0], date: daysAgo(97 + i * 7) }));
 
     /** Opens the page and picks All; `weeks` is what the API has from before the daily entries */
-    const openAll = async (trackedSince: Date, weeks: object[]): Promise<PlayerDetail> => {
-      const page = await open(player({ trackedSince }));
+    const openAll = async (trackedSince: Date, weeks: object[], extra?: Partial<Player>): Promise<PlayerDetail> => {
+      const page = await open(player({ trackedSince, ...extra }));
       firstPage().flush(daily.slice(0, 8));
       await settle();
       page.playerView.setPeriod(ALL_HISTORY);
@@ -265,7 +266,7 @@ describe('PlayerDetail', () => {
       expect(page.playerView.period()).toBe(ALL_HISTORY);
       expect(page.chartState()).toBe('ready');
       expect(page.periodDiffs()).toHaveLength(new Set([...daily, ...weekly].map(({ date }) => mondayOf(date))).size);
-      expect(page.periodDiffs().at(-1)?.date).toEqual(new Date(daysAgo(755)));
+      expect(page.periodDiffs().at(-1)?.date).toEqual(trackedDay(new Date(daysAgo(755)), 0));
       // the day log and the milestones stay on the daily checks
       expect(page.run().entries).toHaveLength(91);
       expect(page.diffs()).toHaveLength(91);
@@ -281,9 +282,41 @@ describe('PlayerDetail', () => {
       expect(page.longRun().resetAt).toEqual(resetAt);
       expect(page.playerView.periods()).toEqual([7, 30, 90, 180, 365]);
       expect(page.playerView.period()).toBe(365);
-      expect(page.summary()).toMatchObject({ xp: 0, since: resetAt });
-      expect(page.periodDiffs().at(-1)?.date).toEqual(resetAt);
+      expect(page.summary()).toMatchObject({ xp: 0, since: trackedDay(resetAt, 0) });
+      expect(page.periodDiffs().at(-1)?.date).toEqual(trackedDay(resetAt, 0));
       expect(page.run().resetAt).toBeUndefined();
+    });
+
+    describe('of a player who left the hiscores', () => {
+      const GONE: Partial<Player> = { scrapingOffsets: [], pausedScrapingOffsets: [0] };
+      const nbsp = (day: string): string => day.replaceAll(' ', '\u00a0');
+      const label = (days: number): string => dayLabel(trackedDay(new Date(daysAgo(days)), 0));
+
+      it('dates it with the year, over every period', async () => {
+        const page = await openAll(since(755), weekly, GONE);
+
+        expect(label(755)).toMatch(/ \d{4}$/);
+        expect(page.savedHistory().dates).toBe(`${nbsp(label(755))} to ${nbsp(label(0))}`);
+        expect(page.savedDates()).toEqual({ newest: label(0), period: `${label(755)} to ${label(0)}` });
+        expect(page.statTiles()?.[1].label).toBe('XP gained');
+
+        page.playerView.setPeriod(365);
+        await settle();
+        expect(page.statTiles()?.[1]).toMatchObject({ label: 'XP in 12 months', sub: page.savedDates()?.period });
+        // the first weekly check that's at least a year older than the newest one
+        expect(page.savedDates()?.period).toBe(`${label(370)} to ${label(0)}`);
+      });
+
+      it('starts it at a reset among the weekly entries', async () => {
+        const weeks = weekly.map((entry, i) => (i < 20 ? entry : xpTimes(10, entry)));
+        const page = await openAll(since(755), weeks, GONE);
+
+        expect(page.savedHistory().dates).toBe(
+          dayRange(trackedDay(new Date(daysAgo(97 + 19 * 7)), 0), trackedDay(new Date(newest), 0))
+            .map(nbsp)
+            .join(' to '),
+        );
+      });
     });
 
     it('goes back to 90 days when the history turns out to be shorter', async () => {
@@ -313,6 +346,133 @@ describe('PlayerDetail', () => {
 
     page.setLogView('days');
     expect(TestBed.inject(Location).path()).toBe(URL);
+  });
+
+  describe('when the hiscores no longer have the player', () => {
+    const NOT_FOUND = { status: 404, statusText: 'Not Found' };
+    const missingFor = (hours: number): Partial<Player> => ({
+      hiscoreNotFoundSince: new Date(Date.now() - hours * 60 * 60 * 1000),
+      trackedSince: new Date(Date.UTC(2026, 7, 8, 2)),
+    });
+
+    it('keeps the history of a player missing for two checks, and asks for no live hiscores', async () => {
+      const page = await open(player(missingFor(26)));
+      firstPage().flush(entries(8));
+      lookup().flush(null, NOT_FOUND);
+      await settle();
+
+      expect(page.gone()).toBe(true);
+      expect(page.playerDetail()).not.toBeNull();
+      httpTesting.expectNone(req => req.url.includes('/index_lite.json'));
+      expect(page.stale()).toBe(false);
+      expect(page.history.todayLoading()).toBe(false);
+      expect(page.savedHistory()).toEqual({ text: 'History', dates: '8\u00a0Aug to 10\u00a0Oct' });
+      expect(page.goneText()).toContain('Last found on Sat 10 October.');
+      expect(page.diffs().map(({ date }) => date.getDate())).toEqual([9, 8, 7, 6, 5, 4, 3]);
+      expect(page.savedDates()).toEqual({ newest: '10 Oct', period: '3 Oct to 10 Oct' });
+    });
+
+    describe('west of UTC', () => {
+      beforeEach(() => vi.stubEnv('TZ', 'America/Los_Angeles'));
+      afterEach(() => vi.unstubAllEnvs());
+
+      it("dates a gone player's checks as the day log does", async () => {
+        const page = await open(player(missingFor(26)));
+        firstPage().flush(entries(8));
+        lookup().flush(null, NOT_FOUND);
+        await settle();
+
+        expect(page.savedHistory()).toEqual({ text: 'History', dates: '8\u00a0Aug to 10\u00a0Oct' });
+        expect(page.goneText()).toContain('Last found on Sat 10 October.');
+        expect(page.savedDates()).toEqual({ newest: '10 Oct', period: '3 Oct to 10 Oct' });
+      });
+
+      it('dates the stats of a player who missed one check the same', async () => {
+        const page = await open(player(missingFor(2)));
+        firstPage().flush(entries(8));
+        lookup().flush(null, NOT_FOUND);
+        await settle();
+
+        expect(page.staleNotice()).toContain('their stats from Sat 10 Oct.');
+      });
+    });
+
+    it('only says so on the line under the name after one missed check', async () => {
+      const page = await open(player(missingFor(2)));
+      firstPage().flush(entries(8));
+      await settle();
+      expect(page.stale()).toBe(false);
+
+      lookup().flush(null, NOT_FOUND);
+      await settle();
+      expect(page.gone()).toBe(false);
+      expect(page.missed()).toBe(true);
+      expect(page.stale()).toBe(true);
+      expect(page.staleNotice()).toBe(
+        'ToxSick isn’t on the hiscores right now, so these are their stats from Sat 10 Oct.',
+      );
+    });
+
+    // a lookup within a day of the last one doesn't ask the hiscores again, so it finds the player
+    it('says so too when only the live hiscores answer without them', async () => {
+      const page = await open(player());
+      firstPage().flush(entries(8));
+      liveHiscores().flush(null, NOT_FOUND);
+      await settle();
+
+      expect(page.missed()).toBe(true);
+    });
+
+    it('asks again on Try again, and is back to normal once they answer', async () => {
+      const page = await open(player());
+      firstPage().flush(entries(8));
+      liveHiscores().flush(null, NOT_FOUND);
+      lookup().flush(null, NOT_FOUND);
+      await settle();
+
+      page.reloadToday();
+      await settle();
+      liveHiscores().flush(TOXSICK);
+      lookup().flush(player());
+      await settle();
+      expect(page.missed()).toBe(false);
+      expect(page.stale()).toBe(false);
+    });
+
+    it('goes back to normal when the lookup finds a gone player again', async () => {
+      const page = await open(player({ scrapingOffsets: [], pausedScrapingOffsets: [0] }));
+      firstPage().flush(entries(8));
+      await settle();
+      expect(page.gone()).toBe(true);
+
+      lookup().flush(player());
+      await settle();
+      expect(page.gone()).toBe(false);
+      liveHiscores().flush(TOXSICK);
+      await settle();
+      expect(page.history.today()).toBeDefined();
+      expect(page.savedDates()).toBeUndefined();
+    });
+
+    it('stays gone when the lookup could not reach the hiscores', async () => {
+      const page = await open(player(missingFor(48)));
+      firstPage().flush(entries(8));
+      lookup().flush(player({ ...missingFor(48), refreshFailed: true }));
+      await settle();
+
+      expect(page.gone()).toBe(true);
+      expect(page.stale()).toBe(false);
+    });
+
+    it('has no dates or stats when nothing was saved at the tracking time', async () => {
+      const page = await open(player({ scrapingOffsets: [2], ...missingFor(48), trackedSince: null }));
+      firstPage().flush(null);
+      await settle();
+
+      expect(page.nothingSaved()).toBe(true);
+      expect(page.savedHistory()).toEqual({ text: 'No history saved at 00:00\u00a0UTC' });
+      expect(page.goneText()).not.toContain('Last found');
+    });
   });
 
   describe('when the live hiscores fail', () => {

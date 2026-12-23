@@ -15,6 +15,35 @@ Choices that look like accidents without their context: what was decided, why, a
   checks show, takes 1Y or All away after a longer period is opened. The pick then moves to the longest one left.
 - **Not changed:** the day log, Compare and Milestones pick or count single days, so they stay on the daily checks.
 
+## A player's days follow the daily check, not the visitor's clock (2026-12-23)
+
+- **Context:** the day log, the chart and the "since" labels showed each check in the visitor's time zone, so west of
+  UTC the day that starts at 00:00 UTC had the date before, while Compare and the page's description said another date.
+- **Decision:** `trackedDay()` (`player-detail/tracked-day.ts`) names a day after the check that starts it: the UTC
+  date, moved by the tracking offset, so the day from 23:00 UTC (offset −1, midnight in Amsterdam in winter) has the
+  next date. Plain UTC dates would put those a day early. It returns the visitor's own midnight of that date, as the
+  players online history does, so labels and the chart's axis need no time zone. "Today" is the day running now at the
+  offset, which can differ from the visitor's date for some hours.
+- **Moments stay in the visitor's time zone:** the milestones' projected dates, the players-online times and the price
+  charts. News posts are dated at midnight UTC, so they're shown in UTC.
+- **Not changed:** Compare names a check by its UTC date, which is in its URL, so at a negative offset it's one day
+  behind the day log.
+
+## A player is gone after a second missed check (2026-12-23)
+
+- **Context:** a lookup's 404 replaced the whole player page with "No player called …", hiding up to 90 days of history.
+  Jagex answers 404 for a renamed, banned or unranked player alike, and now and then for one who is still there.
+- **Decision:** `isGone` (`xp-tracker/player-detail/player-presence.ts`) shows the "No longer on the hiscores" notice
+  only once the API's streak of 404s (`hiscoreNotFoundSince`) is over 25 hours old, so it holds a second daily check
+  with an hour to spare, or once the API paused the player. A single 404 only changes the line under the name. It's
+  decided from the stored player, not from the lookup's answer, so the server renders it and nothing moves after load.
+  Such a page asks for no live hiscores and dates its numbers. It stays a 200 with the same title and canonical while
+  there's a history; the API leaves these players out of the sitemap, and deletes them after about 90 days, which makes
+  the page a 404.
+- **Without the field:** an API that doesn't send `hiscoreNotFoundSince` still gives the notice for a paused player,
+  after 7 days.
+- **Revisit:** if Jagex's hiscores start to tell a renamed player from a banned one, or miss players for days.
+
 ## Hardcore Worlds is a band under the players-online total, not a stack (2026-11-19)
 
 - **Context:** players on Hardcore Worlds are inside `total`, `members` and `f2p` (a subset, recorded as `hardcore` from

@@ -2,6 +2,12 @@
 
 ### Player pages
 
+- Players who are no longer on the hiscores keep their page. It said "No player called …" and hid the history we still
+  had; now it says when they were last found, offers a search for their new name, and shows their stats, chart and day
+  log up to that day. We can't tell a new name from a ban, so the page mentions both.
+- When the hiscores miss a player just once, their page stays as it is, with a line under the name and a **Try again**.
+- Player pages fit the screen again on phones and small tablets. A change earlier today made some of them slide
+  sideways.
 - Your favourite players stay in your list. When the hiscores couldn't find a favourite for a moment, or the player had
   changed their name, the site quietly took them off. Now only your recent lookups are tidied up that way, and only when
   the player really no longer exists.
@@ -64,6 +70,10 @@
   in the other: the tabs now keep each other's lists up to date.
 - The site works when your browser blocks site data or its storage is full. Its buttons stopped responding then, and it
   ignored your dark theme; now your choices just last until you close the page.
+- Days have the right date wherever you are. In the Americas, the news on the home page was dated a day early, and so
+  were a player's days in the day log, the chart and the lines that say since when. A player's day runs from one daily
+  check to the next, so **Today** is now the day that's still being counted, also when your own clock is already past
+  midnight or not there yet.
 - When the server can't load the news or the recent lookups for a moment, the home page keeps showing the last ones it
   had, for up to a day, instead of error messages.
 - Leaving a page that failed to load before its error message showed no longer breaks the Back button.

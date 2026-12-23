@@ -7,8 +7,10 @@ import { Icon } from '@app/common/icon/icon';
 import { ShortDatePipe } from './charts/short-date-pipe';
 import { dayLogGroups } from './day-log-groups';
 import { Gains } from './player-summary';
+import { trackedDay } from './tracked-day';
 
 export interface LogNotice {
+  /** A `trackedDay` */
   date: Date;
   label: string;
   text: string;
@@ -24,14 +26,15 @@ export interface LogNotice {
 })
 export class PlayerLogs {
   readonly SkillEnum: typeof SkillEnum = SkillEnum;
-  /** The loading card's date: today's gains are dated by the live hiscores, not by the last check like until then */
-  readonly now: Date = new Date();
 
   readonly diffs = input.required<Gains[]>();
+  readonly offset = input.required<number>();
   readonly loading = input(false);
   readonly todayLoading = input(false);
   readonly todaySince = input<string>();
   readonly notice = input<LogNotice>();
 
+  /** The loading card's date: the newest check can be older */
+  readonly runningDay = computed(() => trackedDay(new Date(), this.offset()));
   readonly groups = computed(() => dayLogGroups(this.diffs(), this.todayLoading(), this.todaySince()));
 }
