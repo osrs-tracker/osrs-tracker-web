@@ -25,9 +25,11 @@
 - Just after 00:00 UTC, when the day has no trade volumes yet, both lists open as loading. They said "No items match
   these filters" for a moment first.
 - On screens narrower than 768px, such as small tablets, both lists use the phone layout, with the other columns behind
-  each row's arrow. The full table left almost no room for the item names there. Phones now show one column of numbers,
-  the one the list is sorted by: with two, Margins cut every name to a letter or two on a small phone. The filter boxes
-  no longer cut off their own text there.
+  each row's arrow. The full table left almost no room for the item names there. On phones the rows are a little
+  smaller, so far more of each name fits beside the margin and the per-limit profit: on a small phone the names had no
+  room at all. The filter boxes no longer cut off their own text there.
+- With volume on **Any**, the clock on old prices also shows on phones, beside the margin or profit. You had to open the
+  row to see that its prices were hours old.
 - The profit calculator's **Margin per item** is now **Margin before tax**, as the margin at the top of the page has the
   tax taken off, and **Max buy price for profit** is now **Break-even buy price**, as at that price you make nothing. A
   profit of exactly 0 is no longer green.

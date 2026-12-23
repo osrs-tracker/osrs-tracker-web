@@ -131,13 +131,13 @@
         }}
       </caption>
       <thead>
-        <tr class="border-b border-line text-sm text-muted">
-          <th scope="col" class="w-full py-3 pl-card pr-3 max-md:pr-2 text-left font-normal">Item</th>
+        <tr class="border-b border-line text-sm max-sm:text-xs text-muted">
+          <th scope="col" class="w-full py-3 pl-card pr-3 max-md:pr-2 max-sm:pr-1 text-left font-normal">Item</th>
           @for (column of columns(); track column.key) {
             @let sorted = column.key === options().sort;
             <th
               scope="col"
-              class="py-3 px-3 max-md:pl-2 max-md:pr-1 text-right font-normal whitespace-nowrap"
+              class="py-3 px-3 max-md:pl-2 max-md:pr-1 max-sm:pl-1 text-right font-normal whitespace-nowrap"
               [class]="columnClass(column.key, $last)"
               [attr.aria-sort]="sorted ? (options().dir === 'desc' ? 'descending' : 'ascending') : 'none'"
             >
@@ -153,8 +153,8 @@
                 <!-- Before the label, so the label lines up with the right-aligned numbers below it -->
                 <svg
                   lucideArrowDown
-                  class="size-3.5 shrink-0 transition-transform motion-reduce:transition-none"
-                  [class]="sorted ? (options().dir === 'asc' ? 'rotate-180' : '') : 'opacity-0'"
+                  class="size-3.5 max-sm:size-3 shrink-0 transition-transform motion-reduce:transition-none"
+                  [class]="sorted ? (options().dir === 'asc' ? 'rotate-180' : '') : 'opacity-0 max-sm:hidden'"
                   strokeWidth="2.5"
                 />
                 {{ column.label }}
@@ -162,7 +162,9 @@
               <ng-template #headerTip>{{ column.tip }}</ng-template>
             </th>
           }
-          <th scope="col" class="md:hidden py-3 pr-2.5"><span class="sr-only">Details</span></th>
+          <th scope="col" class="md:hidden py-3 pr-2.5 max-sm:pr-1 max-xs:pr-0.5">
+            <span class="sr-only">Details</span>
+          </th>
         </tr>
       </thead>
 
@@ -176,29 +178,46 @@
               class="group border-b border-row hover:bg-row has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent"
               [class]="open ? 'max-md:border-b-0' : ''"
             >
-              <th scope="row" class="relative max-w-0 py-3 pl-card pr-3 max-md:pr-2 text-left font-normal">
+              <th
+                scope="row"
+                class="relative max-w-0 py-3 max-sm:py-2 pl-card pr-3 max-md:pr-2 max-sm:pr-1 text-left font-normal"
+              >
                 <!-- The row's one link, stretched over it from its cell to the card's edge, which clips it: WebKit
                      doesn't position inside a relative <tr>. Values with a tooltip sit above it -->
                 <a
-                  class="flex items-center gap-3 min-w-0 text-strong after:content-[''] after:absolute after:inset-y-0 after:left-0 after:w-screen focus-visible:outline-none"
+                  class="flex items-center gap-3 max-sm:gap-2 max-xs:gap-1.5 min-w-0 text-strong after:content-[''] after:absolute after:inset-y-0 after:left-0 after:w-screen focus-visible:outline-none"
                   [routerLink]="[trackerPath, row.id]"
                 >
                   <span
-                    class="flex items-center justify-center size-10 shrink-0 rounded-xl bg-deep border border-line"
+                    class="flex items-center justify-center size-10 max-sm:size-8 max-xs:size-7 shrink-0 rounded-xl max-sm:rounded-lg bg-deep border border-line"
                     aria-hidden="true"
                   >
-                    <img class="max-w-7.5 max-h-7.5" icon alt="" [name]="row.icon" [wiki]="true" />
+                    <img
+                      class="max-w-7.5 max-h-7.5 max-sm:max-w-6 max-sm:max-h-6 max-xs:max-w-5 max-xs:max-h-5"
+                      icon
+                      alt=""
+                      [name]="row.icon"
+                      [wiki]="true"
+                    />
                   </span>
-                  <span class="truncate text-base/5 font-bold" [title]="row.name">{{ row.name }}</span>
+                  <span class="truncate text-base/5 max-sm:text-sm/4.5 font-bold" [title]="row.name">{{
+                    row.name
+                  }}</span>
                 </a>
               </th>
               @for (column of columns(); track column.key) {
                 <td
-                  class="py-3 px-3 max-md:pl-2 max-md:pr-1 text-right text-base/5 tabular-nums whitespace-nowrap"
+                  class="py-3 max-sm:py-2 px-3 max-md:pl-2 max-md:pr-1 max-sm:pl-1 text-right text-base/5 max-sm:text-sm/4.5 tabular-nums whitespace-nowrap"
                   [class]="columnClass(column.key, $last)"
                 >
                   @switch (column.key) {
                     @case ('key') {
+                      @if (staleFor(row, view); as age) {
+                        <!-- The prices, which have the clock on wider screens, are hidden here -->
+                        <stale-price class="md:hidden inline-block mr-1 align-middle" [age]="age"
+                          ><span class="sr-only">Old price</span></stale-price
+                        >
+                      }
                       <span
                         class="relative z-1 font-bold cursor-help decoration-dotted underline-offset-6 group-hover:underline pointer-coarse:underline"
                         [class]="row.key > 0 ? 'text-up' : row.key < 0 ? 'text-down' : 'text-text'"
@@ -279,7 +298,7 @@
                   }
                 </td>
               }
-              <td class="md:hidden py-3 pr-2.5 text-right">
+              <td class="md:hidden py-3 max-sm:py-2 pr-2.5 max-sm:pr-1 max-xs:pr-0.5 text-right">
                 <!-- Above the row's stretched link -->
                 <button
                   details-toggle
@@ -292,11 +311,11 @@
             </tr>
             @if (open) {
               <tr class="md:hidden border-b border-row" [id]="'price-row-details-' + row.id">
-                <td class="pb-4 pl-17 sm:pl-18 pr-card" [attr.colspan]="columns().length + 2">
+                <td class="pb-4 pl-14 max-xs:pl-12.5 sm:pl-18 pr-card" [attr.colspan]="columns().length + 2">
                   <p class="text-sm font-bold text-strong">{{ row.name }}</p>
                   <dl class="flex flex-col gap-1.5 mt-2 text-sm">
                     @for (column of detailColumns(); track column.key) {
-                      <div class="flex justify-between gap-4" [class]="column.key === 'key' ? 'sm:hidden' : ''">
+                      <div class="flex justify-between gap-4">
                         <dt class="text-muted">{{ column.label }}</dt>
                         <dd class="text-strong tabular-nums">{{ detailValue(row, column.key) }}</dd>
                       </div>
@@ -314,13 +333,16 @@
         <tbody aria-hidden="true">
           @for (width of skeletons; track $index) {
             <tr class="border-b border-row">
-              <td item-cell-skeleton [width]="width"></td>
+              <td item-cell-skeleton small [width]="width"></td>
               @for (column of columns(); track column.key) {
-                <td class="py-3 px-3 max-md:pl-2 max-md:pr-1" [class]="columnClass(column.key, $last)">
+                <td
+                  class="py-3 max-sm:py-2 px-3 max-md:pl-2 max-md:pr-1 max-sm:pl-1"
+                  [class]="columnClass(column.key, $last)"
+                >
                   <span class="flex justify-end"><skeleton class="h-4 w-14" /></span>
                 </td>
               }
-              <td class="md:hidden py-3 pr-2.5"></td>
+              <td class="md:hidden py-3 max-sm:py-2 pr-2.5 max-sm:pr-1"></td>
             </tr>
           }
         </tbody>

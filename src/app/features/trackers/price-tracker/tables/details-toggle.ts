@@ -15,7 +15,7 @@ import { LucideChevronDown } from '@lucide/angular';
   host: {
     'type': 'button',
     'class':
-      'relative z-1 inline-flex items-center justify-center size-7 -my-1 rounded-full text-muted hover:bg-inner hover:text-strong aria-expanded:bg-inner aria-expanded:text-strong',
+      'relative z-1 inline-flex items-center justify-center size-7 max-xs:size-6 -my-1 align-middle rounded-full text-muted hover:bg-inner hover:text-strong aria-expanded:bg-inner aria-expanded:text-strong',
     '[attr.aria-expanded]': 'open()',
     '[attr.aria-controls]': 'open() ? detailsId() : null',
   },

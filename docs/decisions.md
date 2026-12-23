@@ -138,7 +138,9 @@ Choices that look like accidents without their context: what was decided, why, a
   affect. Tried and rejected: an empty-card-sized placeholder (regulars' cards jump the other way), fixed-height
   per-device cards (tall empty cards), and spanning the global card over two rows at 768 (the blank only moves to the
   other column once lists fill). Rows stay one line: stacking the price above the pill on phones and two-line names were
-  mocked up and rejected; names that don't fit carry a `title`. No empty state for the news (Jagex's feed always has
+  mocked up and rejected; names that don't fit carry a `title`. Margins and High-alch keep the margin and the sorted
+  column in view on phones, as the owner wants both there, and make room for the names with smaller rows (32px tiles,
+  14px text), not a second line or a wrapped name (2026-12-23). No empty state for the news (Jagex's feed always has
   posts) or a browse letter (every letter has items), and A–Z keeps reading across rows.
 - **Revisit:** with field data showing a poor CLS on the landings, or when a browse letter or the news can come back
   empty.

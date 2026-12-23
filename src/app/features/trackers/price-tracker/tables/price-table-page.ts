@@ -266,11 +266,10 @@ export default class PriceTablePage {
     ];
   });
 
-  /**
-   * The columns narrow screens hide, shown in a row's details: all but the sorted one, and from 640px the key. With two
-   * columns of numbers, a phone has no room left for the names.
-   */
-  readonly detailColumns = computed(() => this.columns().filter(column => column.key !== this.options().sort));
+  /** The columns narrow screens hide (all but the key and the sorted one), shown in a row's details */
+  readonly detailColumns = computed(() =>
+    this.columns().filter(({ key }) => key !== 'key' && key !== this.options().sort),
+  );
 
   readonly memberOptions: SegmentedOption<Members>[] = [
     { value: 'all', label: 'All items' },
@@ -350,7 +349,7 @@ export default class PriceTablePage {
     const sorted = key === this.options().sort;
     return (
       (key === 'limit' && !sorted ? 'max-lg:hidden ' : '') +
-      (sorted ? '' : key === 'key' ? 'max-sm:hidden ' : 'max-md:hidden ') +
+      (key === 'key' || sorted ? '' : 'max-md:hidden ') +
       (last ? 'md:pr-card' : '')
     );
   }
