@@ -212,21 +212,23 @@
                 >
                   @switch (column.key) {
                     @case ('key') {
-                      @if (staleFor(row, view); as age) {
-                        <!-- The prices, which have the clock on wider screens, are hidden here -->
-                        <stale-price class="md:hidden inline-block mr-1 align-middle" [age]="age"
-                          ><span class="sr-only">Old price</span></stale-price
+                      <span class="inline-flex items-center gap-1">
+                        @if (keyStaleFor(row, view); as age) {
+                          <!-- The prices, which have the clock on wider screens, are hidden here -->
+                          <stale-price class="flex md:hidden" [age]="age"
+                            ><span class="sr-only">Old price</span></stale-price
+                          >
+                        }
+                        <span
+                          class="relative z-1 font-bold cursor-help decoration-dotted underline-offset-6 group-hover:underline pointer-coarse:underline"
+                          [class]="row.key > 0 ? 'text-up' : row.key < 0 ? 'text-down' : 'text-text'"
+                          tooltip
+                          [tooltipTemplate]="breakdown"
+                          [tooltipUnderline]="false"
+                          tabindex="0"
+                          >{{ formatTableNumber(row.key, true) }}</span
                         >
-                      }
-                      <span
-                        class="relative z-1 font-bold cursor-help decoration-dotted underline-offset-6 group-hover:underline pointer-coarse:underline"
-                        [class]="row.key > 0 ? 'text-up' : row.key < 0 ? 'text-down' : 'text-text'"
-                        tooltip
-                        [tooltipTemplate]="breakdown"
-                        [tooltipUnderline]="false"
-                        tabindex="0"
-                        >{{ formatTableNumber(row.key, true) }}</span
-                      >
+                      </span>
                       <ng-template #breakdown>
                         @if (isHighAlch()) {
                           <span class="flex flex-col min-w-48 tabular-nums">

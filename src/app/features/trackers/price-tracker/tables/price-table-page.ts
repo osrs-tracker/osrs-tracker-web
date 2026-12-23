@@ -367,6 +367,13 @@ export default class PriceTablePage {
     }
   }
 
+  /** For the clock beside the key on narrow screens: not when the sorted price, in view beside it, has its own */
+  keyStaleFor(row: TableRow, view: TableView): string | null {
+    const { sort } = this.options();
+    if ((sort === 'buy' || sort === 'sell') && this.staleFor(row, view, sort)) return null;
+    return this.staleFor(row, view);
+  }
+
   /** A price cell passes its own side, so on Margins only the price that's old gets a clock */
   staleFor(row: TableRow, view: TableView, side?: 'buy' | 'sell'): string | null {
     if (this.options().volume !== 'any') return null;

@@ -220,6 +220,19 @@ describe('PriceTablePage', () => {
     expect(TestBed.inject(Location).path()).toBe('/?q=item%200&volume=any');
   });
 
+  // phones hide the price columns, which carry the clock on wider screens
+  it.each([
+    { sort: 'key', clocks: 2, beside: 'the profit too' },
+    { sort: 'buy', clocks: 1, beside: 'only the price when it is the sorted column' },
+  ])('puts the clock on old prices beside $beside', async ({ sort, clocks }) => {
+    setUp('browser', undefined, `volume=any&sort=${sort}`);
+    vi.setSystemTime(now + 3 * 60 * 60 * 1000);
+    flushLists();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('tbody tr').querySelectorAll('stale-price')).toHaveLength(clocks);
+  });
+
   it("opens a row's details with the values phones hide", async () => {
     setUp('browser');
     flushLists();
