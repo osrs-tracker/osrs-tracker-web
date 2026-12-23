@@ -3,9 +3,8 @@ import { inject, InjectionToken, Provider } from '@angular/core';
 import { Observable } from 'rxjs';
 
 /**
- * For third-party calls that can stall: the OSRS Wiki, whose failure the page renders as loading on the server, so the
- * browser fetches it after hydration, and the changelog on GitHub, whose failure renders the error page (a 503, which
- * the page cache doesn't keep).
+ * For third-party calls that can stall (the OSRS Wiki) and whose failure the page renders as loading on the server, so
+ * the browser fetches them after hydration.
  */
 export const SSR_TIMEOUT = new HttpContextToken<boolean>(() => false);
 

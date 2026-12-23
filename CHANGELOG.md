@@ -13,11 +13,10 @@
 
 ### Behind the scenes
 
-- A link with broken characters in it now gets a "bad request" answer instead of a server error, and the address of an
-  asset folder a "not found" page instead of redirecting in circles.
+- A link with broken characters in its path now gets a "bad request" answer instead of a server error, and the address
+  of an asset folder a "not found" page instead of redirecting in circles.
 - The limit on simultaneous requests now counts per visitor. It counted everyone together, so one heavy crawler could
   have used it up for the whole site.
-- The changelog page no longer waits without end when GitHub, where it's read from, doesn't answer.
 - Scrolling does a little less work: the menu no longer has the page check itself on every scroll step.
 - The server stops with a clear error when it can't start listening, and its containers have fewer permissions.
 - Dependency updates: Angular 22.3 and the libraries that read HTML on the server, for their security fixes.
