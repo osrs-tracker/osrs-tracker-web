@@ -224,6 +224,27 @@ describe('createOgImageRouter', () => {
     expect((await get('/og/item/11.png')).status).toBe(200);
   });
 
+  it("serves a player's outdated image for a short time when it can't be drawn again yet", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await get('/og/player/zezima.png');
+    vi.advanceTimersByTime(3600_000);
+    let finish = (): void => undefined;
+    const finished = new Promise<void>(resolve => (finish = resolve));
+    render.mockImplementation(async () => (await finished, PNG));
+    const waiting = Array.from({ length: 10 }, (_, i) => get(`/og/item/${i + 1}.png`));
+    await vi.waitFor(() => expect(getIcon).toHaveBeenCalledTimes(10));
+
+    const res = await get('/og/player/zezima.png');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(renderPlayer).toHaveBeenCalledOnce();
+
+    finish();
+    await Promise.all(waiting);
+    expect((await get('/og/player/zezima.png')).headers.get('cache-control')).toBe('public, max-age=3600');
+    expect(renderPlayer).toHaveBeenCalledTimes(2);
+  });
+
   it('serves a stored player as a PNG for an hour, ignoring the version query', async () => {
     const res = await get('/og/player/the%20fraking.png?v=1');
 

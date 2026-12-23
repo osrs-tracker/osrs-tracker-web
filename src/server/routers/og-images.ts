@@ -91,7 +91,10 @@ const renderPlayersOnlineLazily: RenderPlayersOnlineCard = async samples =>
 /** `keep: false` serves the image without caching it (an item card drawn without its icon) */
 type Card = { kind: 'image'; png: Uint8Array; keep: boolean } | { kind: 'not-found' } | { kind: 'busy' };
 
-/** Requests for the same key share one load and render. Answers `busy` for a new image when the queue is full. */
+/**
+ * Requests for the same key share one load and render. When the queue is full, an outdated image is served
+ * once more and a new one answers `busy`.
+ */
 function cardCache<K>(queue: DrawingQueue, load: (key: K) => Promise<Card>, maxAgeMs?: number) {
   const cache = new Map<K, { png: Uint8Array; at: number }>();
   const loading = new Map<K, Promise<Card>>();
@@ -115,7 +118,11 @@ function cardCache<K>(queue: DrawingQueue, load: (key: K) => Promise<Card>, maxA
     const pending = loading.get(key);
     if (pending) return pending;
     const admitted = queue.admit(() => loadAndKeep(key))?.finally(() => loading.delete(key));
-    if (!admitted) return { kind: 'busy' };
+    if (!admitted) {
+      if (!cached) return { kind: 'busy' };
+      cache.set(key, cached);
+      return { kind: 'image', png: cached.png, keep: false };
+    }
     loading.set(key, admitted);
     return admitted;
   };

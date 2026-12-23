@@ -8,6 +8,7 @@ describe('createDrawingQueue', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   /** A drawing that holds the thread for `ms` */
