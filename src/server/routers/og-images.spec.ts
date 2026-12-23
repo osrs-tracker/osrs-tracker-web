@@ -179,6 +179,72 @@ describe('createOgImageRouter', () => {
     expect(render).toHaveBeenCalledTimes(2);
   });
 
+  it('draws one image at a time', async () => {
+    let drawing = 0;
+    let most = 0;
+    const draw = async () => {
+      most = Math.max(most, ++drawing);
+      await new Promise(resolve => setTimeout(resolve, 10));
+      drawing--;
+      return PNG;
+    };
+    render.mockImplementation(draw);
+    renderPlayer.mockImplementation(draw);
+
+    const responses = await Promise.all(
+      ['/og/item/1.png', '/og/item/2.png', '/og/item/hardcore/1.png', '/og/player/zezima.png'].map(path => get(path)),
+    );
+
+    expect(responses.map(res => res.status)).toEqual([200, 200, 200, 200]);
+    expect(most).toBe(1);
+  });
+
+  it('answers a 503 that is not kept for a new image while 10 are in progress, without loading its data', async () => {
+    let finish = (): void => undefined;
+    const finished = new Promise<void>(resolve => (finish = resolve));
+    await get('/og/item/100.png');
+    render.mockImplementation(async () => (await finished, PNG));
+    const waiting = Array.from({ length: 10 }, (_, i) => get(`/og/item/${i + 1}.png`));
+    await vi.waitFor(() => expect(getIcon).toHaveBeenCalledTimes(11));
+
+    for (const path of ['/og/item/11.png', '/og/player/zezima.png', '/og/players-online.png']) {
+      const res = await get(path);
+      expect(res.status).toBe(503);
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      expect(res.headers.get('retry-after')).toBe('10');
+    }
+    expect(getItem).toHaveBeenCalledTimes(11);
+    expect(getPlayer).not.toHaveBeenCalled();
+    // Neither a finished image nor one in progress takes a new place
+    expect((await get('/og/item/100.png')).status).toBe(200);
+    const shared = get('/og/item/1.png');
+
+    finish();
+    expect((await Promise.all([...waiting, shared])).map(res => res.status)).toEqual(Array(11).fill(200));
+    expect((await get('/og/item/11.png')).status).toBe(200);
+  });
+
+  it("serves a player's outdated image for a short time when it can't be drawn again yet", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    await get('/og/player/zezima.png');
+    vi.advanceTimersByTime(3600_000);
+    let finish = (): void => undefined;
+    const finished = new Promise<void>(resolve => (finish = resolve));
+    render.mockImplementation(async () => (await finished, PNG));
+    const waiting = Array.from({ length: 10 }, (_, i) => get(`/og/item/${i + 1}.png`));
+    await vi.waitFor(() => expect(getIcon).toHaveBeenCalledTimes(10));
+
+    const res = await get('/og/player/zezima.png');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(renderPlayer).toHaveBeenCalledOnce();
+
+    finish();
+    await Promise.all(waiting);
+    expect((await get('/og/player/zezima.png')).headers.get('cache-control')).toBe('public, max-age=3600');
+    expect(renderPlayer).toHaveBeenCalledTimes(2);
+  });
+
   it('serves a stored player as a PNG for an hour, ignoring the version query', async () => {
     const res = await get('/og/player/the%20fraking.png?v=1');
 
