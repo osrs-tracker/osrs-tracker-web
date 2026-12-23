@@ -16,6 +16,9 @@ if [[ $PWD == */.claude/worktrees/* ]]; then
     echo "=== $root/node_modules doesn't match this worktree's package-lock.json: npm ci"
     npm ci --no-audit --no-fund >/dev/null || exit 1
   fi
+elif [ ! -d node_modules ]; then
+  echo '=== A fresh clone without node_modules: npm ci'
+  npm ci --no-audit --no-fund >/dev/null || exit 1
 fi
 
 names=(lint prettier knip jscpd)

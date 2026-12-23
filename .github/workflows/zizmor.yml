@@ -9,11 +9,17 @@ on:
   pull_request:
     branches: ['main']
 
+# A newer push to a pull request cancels its older run. Pushes to main each get their own group, so they all finish
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 permissions: {}
 
 jobs:
   zizmor:
     runs-on: ubuntu-slim
+    timeout-minutes: 5
     permissions:
       contents: read
 

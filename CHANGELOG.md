@@ -1,3 +1,11 @@
+## 2026-12-23
+
+### Behind the scenes
+
+- The automatic checks on a change now stop as soon as a newer version of that change arrives, and a check that hangs is
+  stopped within minutes instead of hours, so fixes reach the site without waiting behind outdated checks. Nothing
+  changes for visitors.
+
 ## 2026-12-09
 
 ### Behind the scenes

@@ -16,8 +16,8 @@ code rules in them, not in the agent; repo-specific review rules go in `## Revie
 
 General Angular rules (templates, imports and layers, stores, failures, routes and meta, SSR, tests, Tailwind) are in
 the `angular-conventions` skill, on top of Angular's `angular-developer`: load both. This skill holds this repo's
-specifics and examples, and wins where they differ. Without `angular-conventions` (cloud sessions don't load personal
-skills), say so instead of guessing its rules.
+specifics and examples, and wins where they differ. Without `angular-conventions` (from the `freek-skills` plugin, which
+not every cloud session has), say so instead of guessing its rules.
 
 ## Related repos
 
