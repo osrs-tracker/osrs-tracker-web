@@ -1,3 +1,13 @@
+## 2026-12-30
+
+### Behind the scenes
+
+- Dependency updates: the site's server runs on the latest Node.js 26 release, for its security fixes. Pages look and
+  work the same.
+- Dependency updates: the shared OSRS Tracker packages, so the server's own logs miss less when something goes wrong. A
+  request is still logged and counted when working out its label fails, and a failed connection to another server says
+  why. Nothing changes on the pages.
+
 ## 2026-12-23
 
 ### Player pages
