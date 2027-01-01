@@ -21,7 +21,7 @@ import { map } from 'rxjs';
 import { ThemeStore } from '@app/common/theme/theme-store';
 import './chart-setup';
 
-/** A change between two states of the data: short, as periods and skills are switched often (claude-kb VIZ-026) */
+/** A change between two states of the data: short, as periods and skills are switched often */
 const ANIMATION = { duration: 300 };
 
 /** Subclasses render `<canvas #chart></canvas>` and only add their chart type, own options and datasets. */

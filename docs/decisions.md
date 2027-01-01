@@ -122,13 +122,13 @@ Choices that look like accidents without their context: what was decided, why, a
   phones for lists only. On an item's page on a phone, Price, Trade volume and Profit calculator started their text at
   12, 16 and 20px, one above the other. Six cards built their own copy of the 56px header.
 - **Decision:** the table under Padding in the skill's Design system: one value per kind of surface, smaller the deeper
-  it sits (panel 32, card 20, stat tile 16, inner tile 12; the kb's SPACE-021 and SPACE-007). A card's sides are a
-  token, `px-card`, 16px on phones (the one-line list rows need the width) and 20px from `sm`. It changes in `base.css`,
-  so templates carry no `max-sm:` overrides (GOV.UK's responsive spacing, kb SPACE-003). Phone list rows went from 10 to
-  12px above and below: 56px, the header's height, back on the scale. `.card-header` in `components.css` replaces the
-  hand-built headers. Lint fails `px-5`, `p-5`, `-mx-5` and `max-sm:px-4` anywhere in `src/app` (`CARD_PADDING` in
-  `eslint.config.js`): a pattern rule rather than a `--spacing: initial` scale, which would also drop the sizes that
-  share the multiplier; review catches the rest.
+  it sits (panel 32, card 20, stat tile 16, inner tile 12). A card's sides are a token, `px-card`, 16px on phones (the
+  one-line list rows need the width) and 20px from `sm`. It changes in `base.css`, so templates carry no `max-sm:`
+  overrides ([GOV.UK's responsive spacing](https://design-system.service.gov.uk/styles/spacing/)). Phone list rows went
+  from 10 to 12px above and below: 56px, the header's height, back on the scale. `.card-header` in `components.css`
+  replaces the hand-built headers. Lint fails `px-5`, `p-5`, `-mx-5` and `max-sm:px-4` anywhere in `src/app`
+  (`CARD_PADDING` in `eslint.config.js`): a pattern rule rather than a `--spacing: initial` scale, which would also drop
+  the sizes that share the multiplier; review catches the rest.
 - **Revisit:** if a dense view needs tighter cards, add a second token instead of overriding `px-card`.
 
 ## A documented spacing scale, not an enforced one (2026-10-28)
@@ -200,7 +200,8 @@ Choices that look like accidents without their context: what was decided, why, a
 ## Focus moves to the new page's heading after a client-side navigation (2026-10-18)
 
 - **Context:** the router doesn't move focus, so after following a link focus stayed on it, or fell to `body` when it
-  was removed, and screen readers got no cue that the page changed (claude-kb ACCESS-012).
+  was removed, and screen readers got no cue that the page changed
+  ([Angular: focus management after navigation](https://raw.githubusercontent.com/angular/angular/main/adev/src/content/best-practices/a11y.md)).
 - **Decision:** `RouteFocus` (`core/routing/route-focus.ts`, started in `app.config.ts`) focuses `main h1`, or `main`
   without one, after every navigation but the first, which keeps the browser's own start on a loaded page. It gives the
   target `tabindex="-1"` at runtime, so templates don't need it, focuses with `preventScroll`, so
@@ -222,7 +223,8 @@ Choices that look like accidents without their context: what was decided, why, a
 - **Context:** nothing checked accessibility beyond `browser-checker`'s contrast measurements, so accessible names,
   roles, focus visibility and WCAG 2.2's target size went unchecked. Automated tools find only part of the issues: axe
   and Lighthouse passed a clickable `<div>` and a `role="button"` that can't take focus, and nothing automated judges
-  focus order, focus after navigation or what alt text says (claude-kb ACCESS-008, ACCESS-011).
+  focus order, focus after navigation or what alt text says
+  ([Deque: automated testing finds 57 percent of issues](https://www.deque.com/blog/automated-testing-study-identifies-57-percent-of-digital-accessibility-issues/)).
 - **Decision:** three layers, cheapest first. angular-eslint's `templateAccessibility` rules run in `ng lint`, on the
   source, where they catch handlers on non-interactive elements that axe can't see. `scripts/a11y/a11y-scan.mjs`
   (`npm run a11y`, `playwright` and `@axe-core/playwright` pinned) runs axe on the WCAG 2.2 AA tags against a running
@@ -235,9 +237,8 @@ Choices that look like accidents without their context: what was decided, why, a
   reflow. Findings are fixed or turned off with `disableRules([...])` and a reason, never `exclude()`, which turns off
   every rule for that subtree.
 - **Not chosen:** a Playwright Test suite with axe assertions: `browser-checker` already visits every changed page, and
-  a suite would need its own server setup, fixtures and CI job for checks that change with each page (claude-kb's JSTEST
-  recommendation 4). Lighthouse's accessibility category runs the same axe but sees only the page as loaded, not menus
-  or dialogs.
+  a suite would need its own server setup, fixtures and CI job for checks that change with each page. Lighthouse's
+  accessibility category runs the same axe but sees only the page as loaded, not menus or dialogs.
 - **Revisit:** if regressions reach `main` that the scan would have caught, which makes the scan worth running in CI.
 
 ## Line icons are Lucide's, from `@lucide/angular` (2026-10-17)
