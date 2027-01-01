@@ -1,5 +1,5 @@
 import { HiscoreSkill } from '@osrs-tracker/models';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { failedStatTilesFor, statTilesFor } from './stat-tiles';
 import { PeriodSummary } from './player-summary';
 import { ALL_HISTORY, Period } from './period';
@@ -20,6 +20,13 @@ const comparison = (s: PeriodSummary, period: Period = 7): { sub: string; tone: 
 };
 
 describe('statTilesFor', () => {
+  // The label adds the year for a date outside the current one, and the fixtures are dated in 2026.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime('2026-10-14T12:00:00Z');
+  });
+  afterEach(() => vi.useRealTimers());
+
   it('compares the XP with the period before it', () => {
     expect(comparison(summary(124, 100))).toEqual({ sub: '+24% vs previous week', tone: 'up' });
     expect(comparison(summary(50, 100), 30)).toEqual({ sub: '−50% vs previous 30 days', tone: 'down' });
