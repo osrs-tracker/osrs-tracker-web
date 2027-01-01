@@ -350,6 +350,14 @@ describe('PlayerDetail', () => {
 
   describe('when the hiscores no longer have the player', () => {
     const NOT_FOUND = { status: 404, statusText: 'Not Found' };
+
+    // The saved dates add the year for a date outside the current one, and the fixtures are dated in 2026.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime('2026-10-12T12:00:00Z');
+    });
+    afterEach(() => vi.useRealTimers());
+
     const missingFor = (hours: number): Partial<Player> => ({
       hiscoreNotFoundSince: new Date(Date.now() - hours * 60 * 60 * 1000),
       trackedSince: new Date(Date.UTC(2026, 7, 8, 2)),
